@@ -100,6 +100,19 @@ export function advanceTimer(state: TimerState, now: number): Advance {
   return { state: current, completed, finished }
 }
 
+/**
+ * The session for a task marked done before its timer ended: only the whole minutes
+ * studied so far. Null when that is less than a minute.
+ */
+export function finishEarly(state: TimerState, now: number): CompletedSession | null {
+  if (state.status === 'idle' || state.phase !== 'focus') return null
+  const studiedMs = state.focusMinutes * MINUTE_MS - remainingMs(state, now)
+  const minutes = Math.floor(studiedMs / MINUTE_MS)
+  if (minutes < 1) return null
+  const { sessionId: id, subject, startedAt, task } = state
+  return { id, subject, minutes, startedAt, endedAt: now, task }
+}
+
 export function formatClock(ms: number): string {
   const seconds = Math.ceil(ms / 1000)
   const pad = (n: number) => String(n).padStart(2, '0')

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   IDLE,
   advanceTimer,
+  finishEarly,
   formatClock,
   formatMinutes,
   parseTimer,
@@ -28,6 +29,17 @@ describe('focus timer', () => {
     expect(advanceTimer(paused, T0 + 60 * MIN).completed).toBeNull()
     const resumed = resumeTimer(paused, T0 + 60 * MIN)
     expect(remainingMs(resumed, T0 + 61 * MIN)).toBe(14 * MIN)
+  })
+
+  it('keeps only the minutes studied when a task is marked done early', () => {
+    const paused = pauseTimer(start(), T0 + 10.9 * MIN)
+    expect(finishEarly(paused, T0 + 60 * MIN)).toEqual({
+      id: 's1', subject: 'Quant', minutes: 10, startedAt: T0, endedAt: T0 + 60 * MIN, task: null,
+    })
+    expect(finishEarly(start(), T0 + 99 * MIN)?.minutes).toBe(25)
+    expect(finishEarly(start(), T0 + 0.9 * MIN)).toBeNull()
+    expect(finishEarly(IDLE, T0)).toBeNull()
+    expect(finishEarly(advanceTimer(start(), T0 + 26 * MIN).state, T0 + 28 * MIN)).toBeNull()
   })
 
   it('completes the focus phase once, then runs the break', () => {

@@ -338,6 +338,12 @@ service cloud.firestore {
       }
     }
 
+    // Class lists shared by everyone. Only the project's owner can change them, with
+    // `npm run save:classes`, which does not go through these rules.
+    match /courses/{courseId} {
+      allow read: if request.auth != null;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

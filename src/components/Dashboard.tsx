@@ -9,7 +9,8 @@ import { useToday } from '../hooks/useToday'
 import { toDateKey } from '../lib/dates'
 import { MAX_TASKS_PER_GOAL, goalOfTask, goalProgress } from '../lib/goals'
 import { MAX_PLAN_TASKS, reorder } from '../lib/plan'
-import type { Goal, PlanTask, UserProfile } from '../types'
+import type { Goal, Lesson, PlanTask, UserProfile } from '../types'
+import { ClassList } from './ClassList'
 import { DayStreak } from './DayStreak'
 import { DragAndDrop, type DragItem, type DropTarget } from './dragAndDrop'
 import { ExamCountdown } from './ExamCountdown'
@@ -53,7 +54,15 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
       return showError(`This mini goal already has ${MAX_TASKS_PER_GOAL} tasks.`)
     }
     setSelected(day)
-    setDraft({ key: Date.now(), goal })
+    setDraft({ key: Date.now(), goal, lesson: null })
+  }
+
+  const planLesson = (lesson: Lesson, day: string) => {
+    if ((days.data?.get(day)?.plan.length ?? 0) >= MAX_PLAN_TASKS) {
+      return showError(`That day is full: ${MAX_PLAN_TASKS} tasks.`)
+    }
+    setSelected(day)
+    setDraft({ key: Date.now(), goal: null, lesson })
   }
 
   const moveTask = (task: PlanTask, from: string, to: string) => {
@@ -73,6 +82,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
 
   const onDrop = (item: DragItem, target: DropTarget) => {
     if (item.kind === 'goal') return planGoal(item.goal, target.day)
+    if (item.kind === 'class') return planLesson(item.lesson, target.day)
     if (target.day !== item.day) return moveTask(item.task, item.day, target.day)
     if (target.kind === 'task' && target.task.id !== item.task.id) {
       const plan = days.data?.get(item.day)?.plan ?? []
@@ -110,7 +120,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
   return (
     <DragAndDrop onDrop={onDrop}>
       {tabs}
-      <main className={layout}>
+      <main className={`${layout} lg:grid-rows-[auto_auto_auto_1fr]`}>
         <ExamCountdown uid={uid} profile={profile} today={today} />
         <DayStreak
           uid={uid}
@@ -122,19 +132,27 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
         <div className="min-w-0 lg:col-span-2">
           <MiniGoals uid={uid} today={today} goals={goals} onPlan={(goal) => planGoal(goal, date)} />
         </div>
-        <Timetable
-          uid={uid}
-          today={today}
-          days={days}
-          goals={goals.data ?? []}
-          repeats={repeats}
-          timer={timer}
-          date={date}
-          onSelectDate={setSelected}
-          draft={draft}
-          onDraftChange={setDraft}
-        />
-        <FocusTimer uid={uid} today={today} goalMinutes={profile.dailyGoalMinutes} timer={timer} />
+        {/* Next to the timetable on a wide screen, and just above it on a phone. */}
+        <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">
+          <ClassList onPlan={(lesson) => planLesson(lesson, date)} />
+        </div>
+        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-3">
+          <Timetable
+            uid={uid}
+            today={today}
+            days={days}
+            goals={goals.data ?? []}
+            repeats={repeats}
+            timer={timer}
+            date={date}
+            onSelectDate={setSelected}
+            draft={draft}
+            onDraftChange={setDraft}
+          />
+        </div>
+        <div className="min-w-0 lg:col-start-2">
+          <FocusTimer uid={uid} today={today} goalMinutes={profile.dailyGoalMinutes} timer={timer} />
+        </div>
       </main>
     </DragAndDrop>
   )

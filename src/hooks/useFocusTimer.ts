@@ -13,6 +13,7 @@ import {
 import {
   IDLE,
   advanceTimer,
+  finishEarly,
   formatMinutes,
   pauseTimer,
   remainingMs,
@@ -129,6 +130,19 @@ export function useFocusTimer(uid: string, onSaveFailed: () => void) {
     resume: () => {
       unlockSound()
       change(resumeTimer(state, Date.now()))
+    },
+    /**
+     * Stops the timer of a task that is marked done, keeping the time studied. Returns
+     * true when that also marks the task done, which needs at least a minute.
+     */
+    finishTask: (): boolean => {
+      const session = finishEarly(loadTimer(uid), Date.now())
+      if (session) addUnsavedSession(uid, session)
+      change(IDLE)
+      if (!session) return false
+      setMessage(`Well done! ${formatMinutes(session.minutes)} of ${session.subject} added.`)
+      saveFinishedSessions()
+      return session.task !== null
     },
     reset: () => {
       setMessage('')

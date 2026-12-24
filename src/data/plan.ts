@@ -1,5 +1,14 @@
-import { deleteField, setDoc, writeBatch, type WriteBatch } from 'firebase/firestore'
+import {
+  arrayRemove,
+  arrayUnion,
+  deleteField,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  type WriteBatch,
+} from 'firebase/firestore'
 import { db } from '../firebase'
+import { isMissingOrRefused } from '../lib/errors'
 import type { PlanTask } from '../types'
 import { dayRef, type StoredTask } from './days'
 import { goalRef, goalTaskPath } from './goals'
@@ -60,6 +69,26 @@ export function deletePlanTask(uid: string, taskId: string, from: TaskPlace): Pr
   takeTask(batch, uid, from.day, taskId)
   if (from.goalId) batch.update(goalRef(uid, from.goalId), goalTaskPath(taskId), deleteField())
   return batch.commit()
+}
+
+/** Marks a task done by hand, or takes that back. */
+export async function setTaskDone(
+  uid: string,
+  taskId: string,
+  { day, goalId }: TaskPlace,
+  done: boolean,
+): Promise<void> {
+  const doneTaskIds = done ? arrayUnion(taskId) : arrayRemove(taskId)
+  const saves = [setDoc(dayRef(uid, day), { doneTaskIds }, { merge: true })]
+  // Saved separately: if the mini goal was deleted meanwhile, the task must still change.
+  if (goalId) {
+    saves.push(
+      updateDoc(goalRef(uid, goalId), goalTaskPath(taskId), done).catch((error: unknown) => {
+        if (!isMissingOrRefused(error)) throw error
+      }),
+    )
+  }
+  await Promise.all(saves)
 }
 
 export function savePlanOrder(uid: string, day: string, taskIds: string[]): Promise<void> {

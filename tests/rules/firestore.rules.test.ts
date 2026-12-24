@@ -312,6 +312,23 @@ describe('practice validation', () => {
   })
 })
 
+describe('shared class lists', () => {
+  it('can be read by every signed-in user and changed by nobody', async () => {
+    const path = 'courses/saarthi'
+    const course = { name: 'Saarthi', subject: 'Banking Awareness', classes: ['Class 1'] }
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore() as unknown as Firestore, path), course)
+    })
+    await assertSucceeds(getDoc(doc(asA, path)))
+    await assertSucceeds(getDocs(collection(asA, 'courses')))
+    await assertFails(getDocs(collection(asGuest, 'courses')))
+    await assertFails(setDoc(doc(asA, path), course))
+    await assertFails(setDoc(doc(asA, 'courses/new'), course))
+    await assertFails(updateDoc(doc(asA, path), { name: 'x' }))
+    await assertFails(deleteDoc(doc(asA, path)))
+  })
+})
+
 describe('repeating task validation', () => {
   it('rejects bad values and extra fields', async () => {
     const ref = doc(asA, `users/${A}/repeats/r1`)

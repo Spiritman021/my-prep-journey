@@ -4,7 +4,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { Days } from '../data/days'
 import { deleteItem, saveItem } from '../data/items'
-import { addPlanTasks, changePlanTask, deletePlanTask } from '../data/plan'
+import { addPlanTasks, changePlanTask, deletePlanTask, setTaskDone } from '../data/plan'
 import type { FocusTimerControls } from '../hooks/useFocusTimer'
 import type { Subscription } from '../hooks/useSubscription'
 import { addDays, formatDateKey } from '../lib/dates'
@@ -25,7 +25,7 @@ import { upcomingCopies } from '../lib/repeats'
 import { isRevision, planRevisions, revisionDays } from '../lib/revision'
 import { dismissCarryOver, isCarryOverDismissed } from '../lib/storage'
 import { MAX_FOCUS_MINUTES, formatClock, formatMinutes } from '../lib/timer'
-import { SUBJECTS, type DayDoc, type Goal, type PlanTask, type RepeatingTask, type Subject } from '../types'
+import { SUBJECTS, type DayDoc, type Goal, type Lesson, type PlanTask, type RepeatingTask, type Subject } from '../types'
 import { DragHandle, rowListeners, type DragItem, type DropTarget } from './dragAndDrop'
 import { useNotify } from './Notifications'
 import {
@@ -60,6 +60,8 @@ export interface TaskDraft {
   /** Changes for every new form, so it starts fresh. */
   key: number
   goal: Goal | null
+  /** The class being planned. */
+  lesson: Lesson | null
 }
 
 export function Timetable({
@@ -79,7 +81,7 @@ export function Timetable({
   const day = days.data?.get(date)
   const plan = day?.plan ?? []
   const yesterday = days.data?.get(addDays(today, -1))
-  const openForm = (goal: Goal | null) => onDraftChange({ key: (draft?.key ?? 0) + 1, goal })
+  const openForm = () => onDraftChange({ key: (draft?.key ?? 0) + 1, goal: null, lesson: null })
   const stopRepeating = (repeat: RepeatingTask) => {
     watchSave(deleteItem(uid, 'repeats', repeat.id))
     for (const { day, taskId } of upcomingCopies(repeat.id, days.data ?? new Map(), today)) {
@@ -125,7 +127,7 @@ export function Timetable({
           <TaskList day={date} tasks={plan}>
             {plan.length === 0 && (
               <p className="text-muted">
-                Nothing planned yet. Add tasks and set a timer for each one, or drag a mini goal here.
+                Nothing planned yet. Add tasks and set a timer for each one, or drag a mini goal or class here.
               </p>
             )}
             <ul>
@@ -142,6 +144,16 @@ export function Timetable({
                   timer={timer}
                   revisions={revisionDays(task.id, days.data ?? new Map())}
                   onRevise={() => addRevisions(task)}
+                  onDone={(done) =>
+                    watchSave(
+                      setTaskDone(
+                        uid,
+                        task.id,
+                        { day: date, goalId: goalOfTask(goals, task.id)?.id ?? null },
+                        done,
+                      ),
+                    )
+                  }
                   onSave={(changed, to) =>
                     watchSave(
                       changePlanTask(
@@ -172,8 +184,9 @@ export function Timetable({
                 key={`${date}/${draft.key}`}
                 initial={{
                   ...BLANK,
-                  text: draft.goal?.text ?? '',
-                  subject: draft.goal?.subject || BLANK.subject,
+                  text: draft.lesson?.title ?? draft.goal?.text ?? '',
+                  subject: draft.lesson?.subject ?? (draft.goal?.subject || BLANK.subject),
+                  minutes: draft.lesson ? CLASS_MINUTES : BLANK.minutes,
                 }}
                 initialGoalId={draft.goal?.id ?? null}
                 goals={goals}
@@ -189,14 +202,14 @@ export function Timetable({
                   } else {
                     watchSave(addPlanTasks(uid, date, [{ ...task, id }], goalId))
                   }
-                  // A form opened for a goal closes; otherwise it is ready for the next task.
-                  if (draft.goal) onDraftChange(null)
-                  else openForm(null)
+                  // A form opened for a goal or class closes; otherwise it is ready for the next task.
+                  if (draft.goal || draft.lesson) onDraftChange(null)
+                  else openForm()
                 }}
               />
             </div>
           ) : (
-            <Button className="mt-4 w-full" onClick={() => openForm(null)}>
+            <Button className="mt-4 w-full" onClick={openForm}>
               Add a task
             </Button>
           )}
@@ -317,16 +330,17 @@ interface TaskListProps {
   children: ReactNode
 }
 
-/** The open day's tasks: they can be reordered, and a mini goal can be dropped anywhere here. */
+/** The open day's tasks: they can be reordered, and a mini goal or class can be dropped anywhere here. */
 function TaskList({ day, tasks, children }: TaskListProps) {
   const target: DropTarget = { kind: 'list', label: 'the open day', day }
   const { setNodeRef, isOver, active } = useDroppable({ id: 'list', data: target })
-  const isGoal = (active?.data.current as DragItem | undefined)?.kind === 'goal'
+  const kind = (active?.data.current as DragItem | undefined)?.kind
+  const isNew = kind === 'goal' || kind === 'class'
   return (
     <div
       ref={setNodeRef}
-      className={`-mx-2 mt-2 rounded-xl px-2 py-1 ${isGoal ? 'outline-2 outline-dashed outline-accent' : ''} ${
-        isGoal && isOver ? 'bg-well' : ''
+      className={`-mx-2 mt-2 rounded-xl px-2 py-1 ${isNew ? 'outline-2 outline-dashed outline-accent' : ''} ${
+        isNew && isOver ? 'bg-well' : ''
       }`}
     >
       <SortableContext items={tasks.map((t) => `task/${t.id}`)} strategy={verticalListSortingStrategy}>
@@ -428,6 +442,8 @@ interface TaskRowProps {
   /** Days that already have a revision of this task. */
   revisions: string[]
   onRevise: () => void
+  /** Marks the task done without its timer, or takes that back. */
+  onDone: (done: boolean) => void
   onSave: (task: PlanTask, to: TaskPlace) => void
   onDelete: () => void
 }
@@ -443,6 +459,7 @@ function TaskRow({
   timer,
   revisions,
   onRevise,
+  onDone,
   onSave,
   onDelete,
 }: TaskRowProps) {
@@ -512,10 +529,13 @@ function TaskRow({
             <Icon name="check" className="size-4" />
             Done
           </p>
+          {date === today && (
+            <IconButton icon="undo" label={`Mark as not done: ${task.text}`} onClick={() => onDone(false)} />
+          )}
         </div>
       ) : isTiming ? (
-        <div className="flex items-center gap-3">
-          <span className="text-lg font-semibold tabular-nums">{formatClock(timer.remaining)}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-lg font-semibold tabular-nums">{formatClock(timer.remaining)}</span>
           {state.status === 'running' ? (
             <Button onClick={timer.pause}>Pause</Button>
           ) : (
@@ -523,11 +543,24 @@ function TaskRow({
               Resume
             </Button>
           )}
+          {state.phase === 'focus' && (
+            <Button
+              aria-label={`Mark done: ${task.text}`}
+              onClick={() => {
+                if (!timer.finishTask()) onDone(true)
+              }}
+            >
+              Mark done
+            </Button>
+          )}
         </div>
       ) : (
         <div className="flex items-center">
           <IconButton icon="edit" label={`Edit task: ${task.text}`} onClick={() => setEditing(true)} />
           <IconButton icon="delete" label={`Delete task: ${task.text}`} onClick={onDelete} />
+          {date === today && (
+            <IconButton icon="check" label={`Mark done: ${task.text}`} onClick={() => onDone(true)} />
+          )}
           {date === today && (
             <Button
               variant="primary"
@@ -553,6 +586,9 @@ function TaskRow({
 }
 
 type TaskDetails = Omit<PlanTask, 'id'>
+
+/** Suggested timer for a class. It can be changed before adding it. */
+const CLASS_MINUTES = 60
 
 const BLANK: TaskDetails = { text: '', subject: 'Quant', minutes: 25, time: '' }
 

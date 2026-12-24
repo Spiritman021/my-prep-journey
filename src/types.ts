@@ -52,7 +52,7 @@ export interface Goal {
 
 export interface DayDoc {
   plan: PlanTask[]
-  /** Tasks whose timer ran to the end. */
+  /** Tasks whose timer ran to the end, or that were marked done by hand. */
   doneTaskIds: string[]
 }
 
@@ -81,6 +81,20 @@ export interface SectionScore {
   correct: number
   wrong: number
   marks: number
+}
+
+/** One class of a course, as it is planned. */
+export interface Lesson {
+  title: string
+  subject: Subject
+}
+
+/** A list of classes that every user sees, first class first. */
+export interface Course {
+  id: string
+  name: string
+  subject: Subject
+  classes: string[]
 }
 
 export interface MockTest {

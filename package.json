@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore --project demo-my-prep-journey \"vitest run --config vitest.rules.config.ts\"",
+    "save:classes": "node scripts/save-classes.mjs",
     "deploy:rules": "firebase deploy --only firestore",
     "deploy:site": "npm run build && firebase deploy --only hosting"
   },

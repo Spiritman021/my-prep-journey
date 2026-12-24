@@ -17,12 +17,13 @@ import {
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useState, type ReactNode } from 'react'
-import type { Goal, PlanTask } from '../types'
+import type { Goal, Lesson, PlanTask } from '../types'
 import { Icon } from './ui'
 
 /** What is being dragged. */
 export type DragItem =
   | { kind: 'goal'; label: string; goal: Goal }
+  | { kind: 'class'; label: string; lesson: Lesson }
   | { kind: 'task'; label: string; task: PlanTask; day: string }
 
 /** Where it can be dropped: a day in the picker, a task, or the list of the open day. */

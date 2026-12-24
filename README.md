@@ -138,6 +138,19 @@ Then run the tests with it:
 JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$PATH" npm run test:rules
 ```
 
+## Class lists
+
+The **Classes** card lists the classes of a batch, for every signed-in user. Drag one onto a day to
+plan it. Each list is a file in `data/`, with the first class at the top, saved in Firestore under
+`courses`. Nobody can change it from the app. To add classes or a new batch, edit or add a file,
+then save it with its name:
+
+```bash
+npm run save:classes -- saarthi-alpha-2026
+```
+
+This uses the account signed in to the Firebase command-line tool.
+
 ## Maths practice
 
 The **Practice** tab has a daily workout of 12 questions, timed rounds for 10 skills at 7 levels,
@@ -210,13 +223,13 @@ the app, about every 30 minutes, at midnight in India, and when you press refres
 ## How it works
 
 - **Dates** always use India time (Asia/Kolkata), whatever the device is set to.
-- **Mini goals** are smaller targets with their own date, up to 20 at a time. They do not affect the streak. Tasks planned for a goal fill its progress bar as their timers finish; ticking the goal itself is up to you.
+- **Mini goals** are smaller targets with their own date, up to 20 at a time. They do not affect the streak. Tasks planned for a goal fill its progress bar as they are done; ticking the goal itself is up to you.
 - **Timetable**: plan today and the next 27 days, up to 12 tasks a day. Each task has its own timer length. Drag tasks to reorder them or onto another day to move them, and drag a mini goal onto a day to plan a task for it.
-- **A task is done** only when its timer runs to the end. It counts for the day it was planned on, and only today's tasks can be started.
+- **A task is done** when its timer runs to the end, or when you mark it done. If its timer was running or paused, the whole minutes studied so far are saved. Without a timer, no study time is added. It counts for the day it was planned on, and only today's tasks can be started or marked. Undo puts a task back but keeps any study time.
 - **Repeating tasks** are copied to every day that can be planned, and to new days as they come. Changing or deleting one day's copy leaves the others alone. Full days are skipped.
 - **Revisions**: a finished task can be added again 1, 7 and 21 days later, for up to 15 minutes. They count as normal tasks on those days.
 - **Mock tests**: scores are compared as a percentage of the total marks. Accuracy is correct answers out of those attempted, over your last 5 mocks. Marks left empty use 1 per correct answer and minus ¼ per wrong one.
-- **Weekly report** covers the last 7 days, including today, and counts every finished timer.
+- **Weekly report** covers the last 7 days, including today, and counts every finished timer, and the time studied on tasks marked done early.
 - **Syllabus**: the common topics are in `src/lib/syllabus.ts`. Each user can add their own.
 - **Day streak**: a day counts when at least 60% of its tasks are done. A day with no timetable breaks the streak. Today never breaks it before midnight.
 - **Focus sessions** count on the day they finish. Pausing keeps the remaining time; Reset discards the session. Free sessions add study time but do not complete a task.

@@ -40,6 +40,7 @@ const iconPaths = {
   person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-6 8-6s8 2 8 6',
   back: 'M15 5l-7 7 7 7',
   backspace: 'M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 }
