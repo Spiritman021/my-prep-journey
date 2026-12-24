@@ -40,12 +40,13 @@ export type InstallWay = 'prompt' | 'ios' | null
 export function installWay(): InstallWay {
   if (waiting) return 'prompt'
   if (window.matchMedia('(display-mode: standalone)').matches) return null
-  // iPads call themselves Macs, but no Mac has a touch screen.
-  const isIos =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1)
-  return isIos ? 'ios' : null
+  return isIos() ? 'ios' : null
 }
+
+/** iPads call themselves Macs, but no Mac has a touch screen. */
+export const isIos = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1)
 
 export function showInstallPrompt(): void {
   // The event can be used only once. Chrome sends a new one if the user says no.

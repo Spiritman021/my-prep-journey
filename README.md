@@ -172,6 +172,27 @@ installing it again. Only changes inside `android/` need a new build.
 The app is then in `android/app/build/outputs/apk/release/`. An update installs over the old app
 only when the same computer's key signed both, so keep a copy of `~/.android/debug.keystore`.
 
+### Automatic builds
+
+`.github/workflows/android.yml` builds the app on GitHub whenever something in `android/` changes
+on `main`. It saves the result as `public/my-prep-journey.apk`, which the **Download App** button
+on the website opens. Run `git pull` afterwards, because that adds a commit.
+
+It needs two repository secrets, under **Settings > Secrets and variables > Actions**. Each command
+copies one value, ready to paste:
+
+- `ANDROID_KEYSTORE_BASE64`
+
+  ```bash
+  base64 -i ~/.android/debug.keystore | pbcopy
+  ```
+
+- `GOOGLE_SERVICES_JSON_BASE64`
+
+  ```bash
+  base64 -i android/app/google-services.json | pbcopy
+  ```
+
 If the website moves to another address, change `SITE` in `android/app/build.gradle.kts`. The
 widgets have their own copy of the 60% and streak rules in `Plan.kt`. They refresh when you leave
 the app, about every 30 minutes, at midnight in India, and when you press refresh.

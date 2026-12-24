@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Every commit makes a higher number, which a phone needs to accept an update.
+val commits = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+    .standardOutput.asText.get().trim().toInt()
+
 android {
     namespace = "com.vanand.myprepjourney"
     compileSdk = 36
@@ -14,8 +18,8 @@ android {
         applicationId = "com.vanand.myprepjourney"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = commits
+        versionName = "1.$commits"
         buildConfigField("String", "SITE", "\"https://my-prep-journey.vercel.app\"")
     }
 

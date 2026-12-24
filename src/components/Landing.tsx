@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { signIn } from '../data/signIn'
 import { signInErrorMessage } from '../lib/errors'
+import { DownloadApp } from './DownloadApp'
 import { ThemeButton } from './ThemeButton'
 import { Button, ErrorNotice } from './ui'
 
@@ -53,6 +54,7 @@ export function Landing() {
             <ErrorNotice message={error} />
           </div>
         )}
+        <DownloadApp className="mt-3" />
       </main>
     </div>
   )

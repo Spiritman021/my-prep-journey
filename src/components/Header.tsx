@@ -4,6 +4,7 @@ import { confirmUser } from '../data/signIn'
 import { auth } from '../firebase'
 import { useOnline } from '../hooks/useOnline'
 import { signInErrorMessage } from '../lib/errors'
+import { DownloadApp } from './DownloadApp'
 import { InstallButton } from './InstallButton'
 import { ThemeButton } from './ThemeButton'
 import { Button, Dialog, ErrorNotice, IconButton } from './ui'
@@ -80,6 +81,7 @@ function AccountDialog({ user, onDeleteConfirmed, onClose }: HeaderProps & { onC
       <p className="font-medium">{user.displayName}</p>
       <p className="break-all text-muted">{user.email}</p>
       <div className="mt-6 flex flex-col gap-3">
+        <DownloadApp />
         <Button onClick={() => void signOut(auth)}>Sign out</Button>
         <Button variant="quiet" className="text-danger!" onClick={() => setConfirming(true)}>
           Delete my account and data
