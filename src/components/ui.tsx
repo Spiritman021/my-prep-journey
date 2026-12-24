@@ -2,10 +2,12 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react'
 
 const buttonStyles = {
@@ -34,6 +36,7 @@ const iconPaths = {
   delete: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',
   sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5',
   moon: 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z',
+  install: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
   person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-6 8-6s8 2 8 6',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
@@ -72,6 +75,46 @@ export function IconButton({ icon, label, ...props }: IconButtonProps) {
     >
       <Icon name={icon} />
     </button>
+  )
+}
+
+interface DeleteButtonProps {
+  label: string
+  /** The word shown while asking. */
+  confirm?: string
+  onDelete: () => void
+}
+
+/** Asks once more in place before deleting something that took effort to enter. */
+export function DeleteButton({ label, confirm = 'Delete?', onDelete }: DeleteButtonProps) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) return <IconButton icon="delete" label={label} onClick={() => setAsking(true)} />
+  return (
+    <Button
+      autoFocus
+      variant="danger"
+      aria-label={`${label}. Press again to confirm`}
+      onBlur={() => setAsking(false)}
+      onKeyDown={(event) => event.key === 'Escape' && setAsking(false)}
+      onClick={onDelete}
+    >
+      {confirm}
+    </Button>
+  )
+}
+
+/** A labelled bar with its value written out. */
+export function Bar({ label, value, percent }: { label: string; value: string; percent: number }) {
+  return (
+    <>
+      <p className="flex justify-between gap-3">
+        <span>{label}</span>
+        <span className="font-medium tabular-nums">{value}</span>
+      </p>
+      <div aria-hidden="true" className="mt-1 h-2 overflow-hidden rounded-full bg-well">
+        <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+      </div>
+    </>
   )
 }
 
@@ -120,6 +163,22 @@ export function Field({ label, ...props }: FieldProps) {
         {label}
       </label>
       <input id={id} className={inputClass} {...props} />
+    </div>
+  )
+}
+
+interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label: string
+}
+
+export function TextArea({ label, ...props }: TextAreaProps) {
+  const id = useId()
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block font-medium">
+        {label}
+      </label>
+      <textarea id={id} rows={2} className={`${inputClass} py-2.5`} {...props} />
     </div>
   )
 }

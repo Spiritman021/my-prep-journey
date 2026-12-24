@@ -13,6 +13,7 @@ import {
 import { db } from '../firebase'
 import { toDateKey } from '../lib/dates'
 import { isMissingOrRefused } from '../lib/errors'
+import type { StudyTime } from '../lib/report'
 import type { CompletedSession } from '../types'
 import { dayRef } from './days'
 import { goalRef, goalTaskPath } from './goals'
@@ -28,6 +29,20 @@ export function watchMinutesOn(
   return onSnapshot(
     query(sessionsRef(uid), where('date', '==', day)),
     (snap) => onData(snap.docs.reduce((sum, d) => sum + (d.data().minutes as number), 0)),
+    onError,
+  )
+}
+
+export function watchSessionsBetween(
+  uid: string,
+  from: string,
+  to: string,
+  onData: (sessions: StudyTime[]) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(sessionsRef(uid), where('date', '>=', from), where('date', '<=', to)),
+    (snap) => onData(snap.docs.map((d) => d.data() as StudyTime)),
     onError,
   )
 }

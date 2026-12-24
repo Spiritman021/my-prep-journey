@@ -3,6 +3,7 @@ import { watchGoals } from '../data/goals'
 import { changePlanTask, savePlanOrder } from '../data/plan'
 import { useDays } from '../hooks/useDays'
 import { useFocusTimer } from '../hooks/useFocusTimer'
+import { useRepeats } from '../hooks/useRepeats'
 import { useSubscription, type Subscribe } from '../hooks/useSubscription'
 import { useToday } from '../hooks/useToday'
 import { toDateKey } from '../lib/dates'
@@ -14,8 +15,13 @@ import { DragAndDrop, type DragItem, type DropTarget } from './dragAndDrop'
 import { ExamCountdown } from './ExamCountdown'
 import { FocusTimer } from './FocusTimer'
 import { MiniGoals } from './MiniGoals'
+import { Mistakes } from './Mistakes'
+import { MockTests } from './MockTests'
 import { useNotify } from './Notifications'
+import { Syllabus } from './Syllabus'
+import { Tabs, type Tab } from './Tabs'
 import { Timetable, type TaskDraft } from './Timetable'
+import { WeeklyReport } from './WeeklyReport'
 
 export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile }) {
   const { showError, watchSave } = useNotify()
@@ -27,11 +33,12 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
     [showError],
   )
   const timer = useFocusTimer(uid, onSaveFailed)
-
+  const [tab, setTab] = useState<Tab>('Today')
 
   const goals = useSubscription(
     useCallback<Subscribe<Goal[]>>((onData, onError) => watchGoals(uid, onData, onError), [uid]),
   )
+  const repeats = useRepeats(uid, today, days.data, watchSave)
   const [selected, setSelected] = useState(today)
   // After midnight the selected day may be in the past, which can no longer be planned.
   const date = selected < today ? today : selected
@@ -72,9 +79,35 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
     }
   }
 
+  const layout = 'mx-auto grid max-w-5xl gap-4 px-4 pb-10 lg:grid-cols-2 lg:items-start lg:gap-6'
+  const tabs = <Tabs tab={tab} onChange={setTab} />
+
+  if (tab !== 'Today') {
+    return (
+      <>
+        {tabs}
+        <main className={layout}>
+          <h1 className="sr-only">{tab}</h1>
+          {tab === 'Progress' ? (
+            <>
+              <WeeklyReport uid={uid} today={today} />
+              <MockTests uid={uid} today={today} />
+            </>
+          ) : (
+            <>
+              <Mistakes uid={uid} today={today} />
+              <Syllabus uid={uid} today={today} examDate={profile.examDate} />
+            </>
+          )}
+        </main>
+      </>
+    )
+  }
+
   return (
     <DragAndDrop onDrop={onDrop}>
-      <main className="mx-auto grid max-w-5xl gap-4 px-4 pb-10 lg:grid-cols-2 lg:items-start lg:gap-6">
+      {tabs}
+      <main className={layout}>
         <ExamCountdown uid={uid} profile={profile} today={today} />
         <DayStreak
           uid={uid}
@@ -91,6 +124,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
           today={today}
           days={days}
           goals={goals.data ?? []}
+          repeats={repeats}
           timer={timer}
           date={date}
           onSelectDate={setSelected}

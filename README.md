@@ -1,8 +1,8 @@
 # My Prep Journey
 
 A simple daily dashboard for students preparing for IBPS, SBI and RBI exams: exam countdown,
-mini goals, a timetable for upcoming days with a timer for each task, and a day streak. Built with React, Vite, TypeScript, Tailwind CSS
-and Firebase. It runs on Firebase's free Spark plan.
+mini goals, a timetable with a timer for each task, a day streak, mock test scores, a weekly report,
+a mistake notebook and a syllabus checklist. Built with React, Vite, TypeScript, Tailwind CSS and Firebase. It runs on Firebase's free Spark plan.
 
 ## What you need
 
@@ -113,7 +113,7 @@ This builds the site and prints its address. Run it again whenever you change th
 
 ## Tests
 
-Date, timetable, streak, carry-over and timer logic:
+The logic behind each feature, such as dates, streaks, the timer and mock scores:
 
 ```bash
 npm test
@@ -152,10 +152,16 @@ JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$P
 
 - **Dates** always use India time (Asia/Kolkata), whatever the device is set to.
 - **Mini goals** are smaller targets with their own date, up to 20 at a time. They do not affect the streak. Tasks planned for a goal fill its progress bar as their timers finish; ticking the goal itself is up to you.
-- **Timetable**: plan today and the next 13 days, up to 12 tasks a day. Each task has its own timer length. Drag tasks to reorder them or onto another day to move them, and drag a mini goal onto a day to plan a task for it.
+- **Timetable**: plan today and the next 27 days, up to 12 tasks a day. Each task has its own timer length. Drag tasks to reorder them or onto another day to move them, and drag a mini goal onto a day to plan a task for it.
 - **A task is done** only when its timer runs to the end. It counts for the day it was planned on, and only today's tasks can be started.
+- **Repeating tasks** are copied to every day that can be planned, and to new days as they come. Changing or deleting one day's copy leaves the others alone. Full days are skipped.
+- **Revisions**: a finished task can be added again 1, 7 and 21 days later, for up to 15 minutes. They count as normal tasks on those days.
+- **Mock tests**: scores are compared as a percentage of the total marks. Accuracy is correct answers out of those attempted, over your last 5 mocks. Marks left empty use 1 per correct answer and minus ¼ per wrong one.
+- **Weekly report** covers the last 7 days, including today, and counts every finished timer.
+- **Syllabus**: the common topics are in `src/lib/syllabus.ts`. Each user can add their own.
 - **Day streak**: a day counts when at least 60% of its tasks are done. A day with no timetable breaks the streak. Today never breaks it before midnight.
 - **Focus sessions** count on the day they finish. Pausing keeps the remaining time; Reset discards the session. Free sessions add study time but do not complete a task.
 - **The timer** is stored in the browser as timestamps, so it stays right after a refresh. It is not shared between devices.
-- **Offline**, a page that is already open keeps working and syncs later. Opening the site needs a connection.
+- **Installing**: on Android, press the install button at the top or choose Install app in Chrome's menu. On an iPhone, open the site in Safari and choose Share > Add to Home Screen.
+- **Offline**, the app opens and works after your first visit, and syncs later. Signing in needs a connection. `public/sw.js` does this only in the built site, not with `npm run dev`.
 - **Firestore indexes**: every query uses Firestore's automatic indexes, so `firestore.indexes.json` is empty.

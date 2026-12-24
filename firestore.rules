@@ -123,6 +123,52 @@ service cloud.firestore {
         && tasks.values().toSet().hasOnly([true, false]);
     }
 
+    // ---- users/{uid}/mocks/{mockId} ----
+
+    function isValidSection(section) {
+      return section.size() == 3
+        && section.correct is int
+        && section.correct >= 0
+        && section.correct <= 300
+        && section.wrong is int
+        && section.wrong >= 0
+        && section.wrong <= 300
+        && section.marks is number
+        && section.marks >= -1000
+        && section.marks <= 1000;
+    }
+
+    function isValidMock(data) {
+      let sections = data.sections;
+      return data.keys().hasOnly(['name', 'date', 'outOf', 'sections'])
+        && isText(data.name, 1, 60)
+        && isDateKey(data.date)
+        && data.outOf is int
+        && data.outOf >= 1
+        && data.outOf <= 1000
+        && sections is map
+        && sections.size() >= 1
+        && sections.keys().hasOnly(
+             ['Quant', 'Reasoning', 'English', 'Banking Awareness', 'Current Affairs'])
+        && (!('Quant' in sections) || isValidSection(sections['Quant']))
+        && (!('Reasoning' in sections) || isValidSection(sections['Reasoning']))
+        && (!('English' in sections) || isValidSection(sections['English']))
+        && (!('Banking Awareness' in sections) || isValidSection(sections['Banking Awareness']))
+        && (!('Current Affairs' in sections) || isValidSection(sections['Current Affairs']));
+    }
+
+    // ---- users/{uid}/mistakes/{mistakeId} ----
+
+    function isValidMistake(data) {
+      return data.keys().hasOnly(['question', 'lesson', 'subject', 'reason', 'date', 'done'])
+        && isText(data.question, 1, 500)
+        && isText(data.lesson, 0, 500)
+        && isSubject(data.subject)
+        && data.reason in ['Concept', 'Calculation', 'Guess']
+        && isDateKey(data.date)
+        && data.done is bool;
+    }
+
     // ---- users/{uid}/sessions/{sessionId} ----
 
     function isValidSession(data) {
@@ -136,6 +182,29 @@ service cloud.firestore {
         && data.startedAt is timestamp
         && data.endedAt is timestamp
         && data.startedAt < data.endedAt;
+    }
+
+    // ---- users/{uid}/repeats/{repeatId} ----
+
+    function isValidRepeat(data) {
+      return data.keys().hasOnly(['text', 'subject', 'minutes', 'time', 'filledTo'])
+        && isText(data.text, 1, 200)
+        && isSubject(data.subject)
+        && data.minutes is int
+        && data.minutes >= 1
+        && data.minutes <= 180
+        && data.time is string
+        && data.time.matches('^(([01][0-9]|2[0-3]):[0-5][0-9])?$')
+        && isDateKey(data.filledTo);
+    }
+
+    // ---- users/{uid}/topics/{topicId} ----
+
+    function isValidTopic(data) {
+      return data.keys().hasOnly(['name', 'subject', 'status'])
+        && isText(data.name, 1, 80)
+        && isSubject(data.subject)
+        && data.status in ['new', 'learning', 'revised'];
     }
 
     match /users/{uid} {
@@ -169,9 +238,37 @@ service cloud.firestore {
           && isValidGoal(request.resource.data);
       }
 
+      match /mistakes/{mistakeId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && isId(mistakeId)
+          && isValidMistake(request.resource.data);
+      }
+
+      match /mocks/{mockId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && isId(mockId)
+          && isValidMock(request.resource.data);
+      }
+
       // No longer used. Kept readable and deletable so old accounts can be deleted fully.
       match /habits/{habitId} {
         allow read, delete: if isOwner(uid);
+      }
+
+      match /repeats/{repeatId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && isId(repeatId)
+          && isValidRepeat(request.resource.data);
+      }
+
+      match /topics/{topicId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && isId(topicId)
+          && isValidTopic(request.resource.data);
       }
 
       match /sessions/{sessionId} {

@@ -4,7 +4,7 @@ import { SUBJECTS, type DayDoc, type PlanTask } from '../types'
 export const MAX_PLAN_TASKS = 12
 export const MAX_TASK_LENGTH = 200
 /** Today and the days after it that can be planned. */
-export const PLAN_DAYS = 14
+export const PLAN_DAYS = 28
 
 /** Trims, collapses spaces and limits the length of anything the user types. */
 export function cleanText(text: string, maxLength: number): string {

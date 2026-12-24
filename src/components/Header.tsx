@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { auth, googleProvider } from '../firebase'
 import { useOnline } from '../hooks/useOnline'
 import { signInErrorMessage } from '../lib/errors'
+import { InstallButton } from './InstallButton'
 import { ThemeButton } from './ThemeButton'
 import { Button, Dialog, ErrorNotice, IconButton } from './ui'
 
@@ -17,6 +18,7 @@ export function Header({ user, onDeleteConfirmed }: HeaderProps) {
   return (
     <header className="mx-auto flex max-w-5xl items-center gap-1 px-4 py-3">
       <p className="mr-auto text-lg font-bold">My Prep Journey</p>
+      <InstallButton />
       <ThemeButton />
       <IconButton icon="person" label="Account" onClick={() => setOpen(true)} />
       {open && (
@@ -48,8 +50,8 @@ function AccountDialog({ user, onDeleteConfirmed, onClose }: HeaderProps & { onC
     return (
       <Dialog title="Delete your account and data?" onClose={onClose}>
         <p>
-          This permanently deletes your exam details, mini goals, timetables, streak and study sessions. It cannot
-          be undone.
+          This permanently deletes everything you have saved here, including your exam details, goals,
+          timetables, streak, study time, mock tests, mistakes and syllabus. It cannot be undone.
         </p>
         <p className="mt-3 text-muted">
           Google will ask you to choose your account once more, to confirm it is you.

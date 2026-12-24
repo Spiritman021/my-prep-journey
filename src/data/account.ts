@@ -32,7 +32,8 @@ async function deleteCollection(uid: string, name: string): Promise<void> {
 export async function deleteAccountAndData(user: User): Promise<void> {
   const { uid } = user
   // 'habits' is no longer used, but accounts from the first version may still have some.
-  await Promise.all(['days', 'goals', 'habits', 'sessions'].map((name) => deleteCollection(uid, name)))
+  const collections = ['days', 'goals', 'habits', 'mistakes', 'mocks', 'repeats', 'sessions', 'topics']
+  await Promise.all(collections.map((name) => deleteCollection(uid, name)))
   await deleteDoc(doc(db, 'users', uid))
   await deleteUser(user)
 

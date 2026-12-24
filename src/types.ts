@@ -76,3 +76,52 @@ export interface CompletedSession {
   /** Null for a free focus session. */
   task: TimerTask | null
 }
+
+export interface SectionScore {
+  correct: number
+  wrong: number
+  marks: number
+}
+
+export interface MockTest {
+  id: string
+  name: string
+  /** The day it was taken, YYYY-MM-DD. */
+  date: string
+  /** Total marks of the whole test. */
+  outOf: number
+  /** Only the sections that were in this test. */
+  sections: Partial<Record<Subject, SectionScore>>
+}
+
+export const MISTAKE_REASONS = ['Concept', 'Calculation', 'Guess'] as const
+export type MistakeReason = (typeof MISTAKE_REASONS)[number]
+
+/** A question the user got wrong and wants to see again. */
+export interface Mistake {
+  id: string
+  question: string
+  /** The right answer or what to remember, or empty. */
+  lesson: string
+  subject: Subject
+  reason: MistakeReason
+  /** The day it was added, YYYY-MM-DD. */
+  date: string
+  /** True once the user has got it right. */
+  done: boolean
+}
+
+export type TopicStatus = 'new' | 'learning' | 'revised'
+
+export interface Topic {
+  id: string
+  name: string
+  subject: Subject
+  status: TopicStatus
+}
+
+/** A task that is added to every day. */
+export interface RepeatingTask extends PlanTask {
+  /** The last day it was added to. Earlier days are never filled again. */
+  filledTo: string
+}

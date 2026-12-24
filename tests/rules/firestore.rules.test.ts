@@ -52,6 +52,24 @@ const goal = (overrides = {}) => ({
   done: false,
   ...overrides,
 })
+const mistake = (overrides = {}) => ({
+  question: '37.5% as a fraction',
+  lesson: '3/8',
+  subject: 'Quant',
+  reason: 'Concept',
+  date: DAY,
+  done: false,
+  ...overrides,
+})
+const topic = (overrides = {}) => ({ name: 'Percentage', subject: 'Quant', status: 'learning', ...overrides })
+const section = (overrides = {}) => ({ correct: 20, wrong: 8, marks: 18, ...overrides })
+const mock = (overrides = {}) => ({
+  name: 'Prelims 1',
+  date: DAY,
+  outOf: 100,
+  sections: { Quant: section(), English: section({ marks: 17.75 }) },
+  ...overrides,
+})
 const session = (overrides = {}) => ({
   subject: 'Quant',
   minutes: 25,
@@ -70,7 +88,11 @@ const documentsOf = (uid: string) => [
   { path: `users/${uid}/days/${DAY}`, data: { plan: planOf(2), doneTaskIds: ['t0'] } },
   { path: `users/${uid}/goals/g1`, data: goal() },
   { path: `users/${uid}/habits/h1`, data: habit() },
+  { path: `users/${uid}/mistakes/w1`, data: mistake() },
+  { path: `users/${uid}/mocks/m1`, data: mock() },
+  { path: `users/${uid}/repeats/r1`, data: { ...task(), filledTo: DAY } },
   { path: `users/${uid}/sessions/s1`, data: session() },
+  { path: `users/${uid}/topics/quant_percentage`, data: topic() },
 ]
 
 beforeAll(async () => {
@@ -116,7 +138,7 @@ describe('isolation between users', () => {
   })
 
   it('user A cannot list user B, or everyone', async () => {
-    for (const name of ['days', 'goals', 'habits', 'sessions']) {
+    for (const name of ['days', 'goals', 'habits', 'mistakes', 'mocks', 'repeats', 'sessions', 'topics']) {
       await assertFails(getDocs(collection(asA, `users/${B}/${name}`)))
       await assertFails(getDocs(collectionGroup(asA, name)))
     }
@@ -144,6 +166,101 @@ describe('owner access', () => {
     await assertSucceeds(
       getDocs(query(collection(asA, `users/${A}/sessions`), where('date', '==', DAY))),
     )
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(asA, `users/${A}/sessions`),
+          where('date', '>=', '2026-03-04'),
+          where('date', '<=', DAY),
+        ),
+      ),
+    )
+  })
+})
+
+describe('mock test validation', () => {
+  const ref = () => doc(asA, `users/${A}/mocks/m1`)
+
+  it('accepts a test with every section, and changes to it', async () => {
+    const sections = Object.fromEntries(
+      ['Quant', 'Reasoning', 'English', 'Banking Awareness', 'Current Affairs'].map((s) => [s, section()]),
+    )
+    await assertSucceeds(setDoc(ref(), mock({ sections, outOf: 200 })))
+    await assertSucceeds(setDoc(ref(), mock({ sections: { Quant: section({ marks: -2.5 }) } })))
+  })
+
+  it('rejects bad values and extra fields', async () => {
+    for (const bad of [
+      { name: '' },
+      { name: 'x'.repeat(61) },
+      { date: 'today' },
+      { outOf: 0 },
+      { outOf: '100' },
+      { sections: {} },
+      { sections: 'none' },
+      { sections: { Cricket: section() } },
+      { sections: { Quant: section({ correct: -1 }) } },
+      { sections: { Quant: section({ wrong: 1.5 }) } },
+      { sections: { Quant: section({ marks: '18' }) } },
+      { sections: { Quant: section({ extra: 1 }) } },
+      { sections: { Quant: { correct: 1, wrong: 1 } } },
+      { extra: 1 },
+    ]) {
+      await assertFails(setDoc(ref(), mock(bad)))
+    }
+  })
+})
+
+describe('mistake validation', () => {
+  it('rejects bad values and extra fields', async () => {
+    const ref = doc(asA, `users/${A}/mistakes/w1`)
+    await assertSucceeds(setDoc(ref, mistake({ question: 'x'.repeat(500), lesson: '', done: true })))
+    for (const bad of [
+      { question: '' },
+      { question: 'x'.repeat(501) },
+      { lesson: 'x'.repeat(501) },
+      { lesson: 5 },
+      { subject: 'Cricket' },
+      { reason: 'Luck' },
+      { date: 'today' },
+      { done: 'no' },
+      { extra: 1 },
+    ]) {
+      await assertFails(setDoc(ref, mistake(bad)))
+    }
+  })
+})
+
+describe('topic validation', () => {
+  it('rejects bad values and extra fields', async () => {
+    const ref = doc(asA, `users/${A}/topics/t1`)
+    await assertSucceeds(setDoc(ref, topic({ status: 'revised' })))
+    for (const bad of [
+      { name: '' },
+      { name: 'x'.repeat(81) },
+      { subject: '' },
+      { status: 'done' },
+      { extra: 1 },
+    ]) {
+      await assertFails(setDoc(ref, topic(bad)))
+    }
+  })
+})
+
+describe('repeating task validation', () => {
+  it('rejects bad values and extra fields', async () => {
+    const ref = doc(asA, `users/${A}/repeats/r1`)
+    for (const bad of [
+      { text: '' },
+      { subject: 'Cricket' },
+      { minutes: 0 },
+      { minutes: '30' },
+      { time: '25:00' },
+      { filledTo: 'soon' },
+      { extra: 1 },
+    ]) {
+      await assertFails(setDoc(ref, { ...task(), filledTo: DAY, ...bad }))
+    }
   })
 })
 

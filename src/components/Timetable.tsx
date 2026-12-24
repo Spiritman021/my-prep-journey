@@ -3,6 +3,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { Days } from '../data/days'
+import { deleteItem, saveItem } from '../data/items'
 import { addPlanTasks, changePlanTask, deletePlanTask } from '../data/plan'
 import type { FocusTimerControls } from '../hooks/useFocusTimer'
 import type { Subscription } from '../hooks/useSubscription'
@@ -20,18 +21,32 @@ import {
   planTaskError,
   tasksToCarry,
 } from '../lib/plan'
+import { upcomingCopies } from '../lib/repeats'
+import { isRevision, planRevisions, revisionDays } from '../lib/revision'
 import { dismissCarryOver, isCarryOverDismissed } from '../lib/storage'
 import { MAX_FOCUS_MINUTES, formatClock, formatMinutes } from '../lib/timer'
-import { SUBJECTS, type DayDoc, type Goal, type PlanTask, type Subject } from '../types'
+import { SUBJECTS, type DayDoc, type Goal, type PlanTask, type RepeatingTask, type Subject } from '../types'
 import { DragHandle, rowListeners, type DragItem, type DropTarget } from './dragAndDrop'
 import { useNotify } from './Notifications'
-import { Button, Card, ErrorNotice, Field, Icon, IconButton, Loading, SelectField } from './ui'
+import {
+  Button,
+  Card,
+  DeleteButton,
+  ErrorNotice,
+  Field,
+  Icon,
+  IconButton,
+  Loading,
+  SelectField,
+  Tick,
+} from './ui'
 
 interface TimetableProps {
   uid: string
   today: string
   days: Subscription<Days>
   goals: Goal[]
+  repeats: RepeatingTask[]
   timer: FocusTimerControls
   /** The day being shown. */
   date: string
@@ -52,18 +67,33 @@ export function Timetable({
   today,
   days,
   goals,
+  repeats,
   timer,
   date,
   onSelectDate,
   draft,
   onDraftChange,
 }: TimetableProps) {
-  const { watchSave } = useNotify()
+  const { watchSave, showError } = useNotify()
 
   const day = days.data?.get(date)
   const plan = day?.plan ?? []
   const yesterday = days.data?.get(addDays(today, -1))
   const openForm = (goal: Goal | null) => onDraftChange({ key: (draft?.key ?? 0) + 1, goal })
+  const stopRepeating = (repeat: RepeatingTask) => {
+    watchSave(deleteItem(uid, 'repeats', repeat.id))
+    for (const { day, taskId } of upcomingCopies(repeat.id, days.data ?? new Map(), today)) {
+      const goalId = goalOfTask(goals, taskId)?.id ?? null
+      watchSave(deletePlanTask(uid, taskId, { day, goalId }))
+    }
+  }
+  const addRevisions = (task: PlanTask) => {
+    const { add, full } = planRevisions(task, date, days.data ?? new Map())
+    for (const revision of add) watchSave(addPlanTasks(uid, revision.day, [revision.task]))
+    if (full.length > 0) {
+      showError(`No revision was added on ${full.map(shortDate).join(' or ')}, because that day is full.`)
+    }
+  }
   const isFull = (day: string) => (days.data?.get(day)?.plan.length ?? 0) >= MAX_PLAN_TASKS
 
   return (
@@ -75,7 +105,7 @@ export function Timetable({
       ) : (
         <>
           <DayPicker today={today} selected={date} days={days.data} onSelect={onSelectDate} />
-          <h3 className="mt-5 font-semibold">
+          <h3 className="mt-3 font-semibold">
             {date === today ? 'Today, ' : ''}
             {formatDateKey(date, { weekday: 'long', day: 'numeric', month: 'long' })}
           </h3>
@@ -110,6 +140,8 @@ export function Timetable({
                   goals={goals}
                   isFull={isFull}
                   timer={timer}
+                  revisions={revisionDays(task.id, days.data ?? new Map())}
+                  onRevise={() => addRevisions(task)}
                   onSave={(changed, to) =>
                     watchSave(
                       changePlanTask(
@@ -145,12 +177,18 @@ export function Timetable({
                 }}
                 initialGoalId={draft.goal?.id ?? null}
                 goals={goals}
+                canRepeat={repeats.length < MAX_PLAN_TASKS}
                 submitLabel="Add task"
                 cancelLabel="Close"
                 onCancel={() => onDraftChange(null)}
-                onSubmit={(task, { goalId }) => {
+                onSubmit={(task, { goalId, repeat }) => {
                   const id = newTaskId(Date.now())
-                  watchSave(addPlanTasks(uid, date, [{ ...task, id }], goalId))
+                  if (repeat) {
+                    // Saving this is enough: useRepeats then adds it to every day.
+                    watchSave(saveItem(uid, 'repeats', { ...task, id, filledTo: addDays(date, -1) }))
+                  } else {
+                    watchSave(addPlanTasks(uid, date, [{ ...task, id }], goalId))
+                  }
                   // A form opened for a goal closes; otherwise it is ready for the next task.
                   if (draft.goal) onDraftChange(null)
                   else openForm(null)
@@ -162,11 +200,47 @@ export function Timetable({
               Add a task
             </Button>
           )}
+          {repeats.length > 0 && <Repeats repeats={repeats} onStop={stopRepeating} />}
         </>
       )}
     </Card>
   )
 }
+
+interface RepeatsProps {
+  repeats: RepeatingTask[]
+  onStop: (repeat: RepeatingTask) => void
+}
+
+function Repeats({ repeats, onStop }: RepeatsProps) {
+  return (
+    <div className="mt-6 border-t border-line pt-4">
+      <h3 className="font-semibold">Repeats every day</h3>
+      <ul className="mt-1">
+        {repeats.map((repeat) => (
+          <li key={repeat.id} className="flex items-center justify-between gap-2">
+            <p className="min-w-0 break-words">
+              {repeat.text}{' '}
+              <span className="text-sm text-muted">
+                {repeat.subject} · {formatMinutes(repeat.minutes)}
+              </span>
+            </p>
+            <DeleteButton
+              label={`Stop repeating: ${repeat.text}`}
+              confirm="Stop?"
+              onDelete={() => onStop(repeat)}
+            />
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-sm text-muted">Stopping one also removes it from the days after today.</p>
+    </div>
+  )
+}
+
+const shortDate = (day: string) => formatDateKey(day, { day: 'numeric', month: 'short' })
+
+const PICKER_DAYS = 14
 
 interface DayPickerProps {
   today: string
@@ -175,21 +249,28 @@ interface DayPickerProps {
   onSelect: (day: string) => void
 }
 
-/** Two weeks, seven days to a row, so each column is the same weekday. */
+/** Two weeks at a time, seven days to a row, so each column is the same weekday. */
 function DayPicker({ today, selected, days, onSelect }: DayPickerProps) {
+  const [later, setLater] = useState(selected >= addDays(today, PICKER_DAYS))
+  const from = addDays(today, later ? PICKER_DAYS : 0)
   return (
-    <div role="group" aria-label="Choose a day to plan" className="grid grid-cols-7 gap-1.5">
-      {Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, i)).map((day) => (
-        <DayButton
-          key={day}
-          day={day}
-          isToday={day === today}
-          isSelected={day === selected}
-          count={days?.get(day)?.plan.length ?? 0}
-          onSelect={() => onSelect(day)}
-        />
-      ))}
-    </div>
+    <>
+      <div role="group" aria-label="Choose a day to plan" className="grid grid-cols-7 gap-1.5">
+        {Array.from({ length: PICKER_DAYS }, (_, i) => addDays(from, i)).map((day) => (
+          <DayButton
+            key={day}
+            day={day}
+            isToday={day === today}
+            isSelected={day === selected}
+            count={days?.get(day)?.plan.length ?? 0}
+            onSelect={() => onSelect(day)}
+          />
+        ))}
+      </div>
+      <Button variant="quiet" className="mt-1 w-full" onClick={() => setLater(!later)}>
+        {later ? 'Show the first 2 weeks' : 'Show the next 2 weeks'}
+      </Button>
+    </>
   )
 }
 
@@ -344,6 +425,9 @@ interface TaskRowProps {
   goals: Goal[]
   isFull: (day: string) => boolean
   timer: FocusTimerControls
+  /** Days that already have a revision of this task. */
+  revisions: string[]
+  onRevise: () => void
   onSave: (task: PlanTask, to: TaskPlace) => void
   onDelete: () => void
 }
@@ -357,6 +441,8 @@ function TaskRow({
   goals,
   isFull,
   timer,
+  revisions,
+  onRevise,
   onSave,
   onDelete,
 }: TaskRowProps) {
@@ -410,13 +496,23 @@ function TaskRow({
             {task.subject} · {formatMinutes(task.minutes)}
           </p>
           {goal && <p className="text-sm break-words text-accent">Goal: {goal.text}</p>}
+          {done && revisions.length > 0 && (
+            <p className="text-sm text-muted">Revise on {revisions.map(shortDate).join(', ')}</p>
+          )}
         </div>
       </div>
       {done ? (
-        <p className="flex min-h-11 items-center gap-1.5 font-medium text-accent">
-          <Icon name="check" className="size-4" />
-          Done
-        </p>
+        <div className="flex items-center gap-2">
+          {revisions.length === 0 && !isRevision(task.id) && (
+            <Button aria-label={`Add revisions after 1, 7 and 21 days: ${task.text}`} onClick={onRevise}>
+              Add revisions
+            </Button>
+          )}
+          <p className="flex min-h-11 items-center gap-1.5 font-medium text-accent">
+            <Icon name="check" className="size-4" />
+            Done
+          </p>
+        </div>
       ) : isTiming ? (
         <div className="flex items-center gap-3">
           <span className="text-lg font-semibold tabular-nums">{formatClock(timer.remaining)}</span>
@@ -466,9 +562,14 @@ interface PlanTaskFormProps {
   goals: Goal[]
   /** Given when the task can also be moved to another day. */
   days?: { today: string; current: string; isFull: (day: string) => boolean }
+  /** True when the task can be set to repeat. */
+  canRepeat?: boolean
   submitLabel: string
   cancelLabel: string
-  onSubmit: (task: TaskDetails, to: { goalId: string | null; day?: string }) => void
+  onSubmit: (
+    task: TaskDetails,
+    to: { goalId: string | null; day?: string; repeat: boolean },
+  ) => void
   onCancel: () => void
 }
 
@@ -477,6 +578,7 @@ function PlanTaskForm({
   initialGoalId,
   goals,
   days,
+  canRepeat = false,
   submitLabel,
   cancelLabel,
   onSubmit,
@@ -488,6 +590,9 @@ function PlanTaskForm({
   const [time, setTime] = useState(initial.time)
   const [goalId, setGoalId] = useState(initialGoalId ?? '')
   const [day, setDay] = useState(days?.current)
+  const [repeat, setRepeat] = useState(false)
+  // A mini goal has an end, so its tasks do not repeat.
+  const showRepeat = canRepeat && goalId === ''
   const [error, setError] = useState<string | null>(null)
 
   const goalChoices = goals.filter(
@@ -504,7 +609,7 @@ function PlanTaskForm({
     }
     const problem = planTaskError(task)
     setError(problem)
-    if (!problem) onSubmit(task, { goalId: goalId || null, day })
+    if (!problem) onSubmit(task, { goalId: goalId || null, day, repeat: repeat && showRepeat })
   }
 
   return (
@@ -570,6 +675,12 @@ function PlanTaskForm({
           onChange={(e) => setTime(e.target.value)}
         />
       </div>
+      {showRepeat && (
+        <label className="flex cursor-pointer items-center gap-1">
+          <Tick checked={repeat} label="Repeat every day" onChange={() => setRepeat(!repeat)} />
+          Repeat every day
+        </label>
+      )}
       {error && <ErrorNotice message={error} />}
       <div className="flex gap-3 pt-1">
         <Button type="submit" variant="primary" className="flex-1">
