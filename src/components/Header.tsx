@@ -1,6 +1,7 @@
-import { reauthenticateWithPopup, signOut, type User } from 'firebase/auth'
+import { signOut, type User } from 'firebase/auth'
 import { useState } from 'react'
-import { auth, googleProvider } from '../firebase'
+import { confirmUser } from '../data/signIn'
+import { auth } from '../firebase'
 import { useOnline } from '../hooks/useOnline'
 import { signInErrorMessage } from '../lib/errors'
 import { InstallButton } from './InstallButton'
@@ -38,7 +39,7 @@ function AccountDialog({ user, onDeleteConfirmed, onClose }: HeaderProps & { onC
     setBusy(true)
     setError(null)
     try {
-      await reauthenticateWithPopup(user, googleProvider)
+      await confirmUser(user)
       onDeleteConfirmed()
     } catch (e) {
       setError(signInErrorMessage(e))

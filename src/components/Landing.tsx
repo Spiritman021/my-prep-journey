@@ -1,6 +1,5 @@
-import { signInWithPopup } from 'firebase/auth'
 import { useState } from 'react'
-import { auth, googleProvider } from '../firebase'
+import { signIn } from '../data/signIn'
 import { signInErrorMessage } from '../lib/errors'
 import { ThemeButton } from './ThemeButton'
 import { Button, ErrorNotice } from './ui'
@@ -20,11 +19,11 @@ export function Landing() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const signIn = async () => {
+  const start = async () => {
     setBusy(true)
     setError(null)
     try {
-      await signInWithPopup(auth, googleProvider)
+      await signIn()
     } catch (e) {
       setError(signInErrorMessage(e))
     } finally {
@@ -43,7 +42,7 @@ export function Landing() {
           One calm page for your IBPS, SBI or RBI preparation: days left, your timetable, a
           timer for every task and your day streak.
         </p>
-        <Button variant="primary" className="mt-8 w-full" disabled={busy} onClick={signIn}>
+        <Button variant="primary" className="mt-8 w-full" disabled={busy} onClick={start}>
           <span className="rounded-full bg-white p-1">
             <GoogleLogo />
           </span>

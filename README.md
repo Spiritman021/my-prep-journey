@@ -138,6 +138,34 @@ Then run the tests with it:
 JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$PATH" npm run test:rules
 ```
 
+## Android app
+
+`android/` is an Android app that shows the live website and adds two home screen widgets: day
+streak and today's tasks. Because it shows the website, a website update reaches the app without
+installing it again. Only changes inside `android/` need a new build.
+
+1. In **Project settings > General**, add an Android app with the package name
+   `com.vanand.myprepjourney` and the SHA-1 fingerprint of the key that signs it. For the key
+   on your computer:
+
+   ```bash
+   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android
+   ```
+
+2. Download `google-services.json` into `android/app/`. It is not saved in Git.
+3. Open `android/` in Android Studio, or build it with Java 17:
+
+   ```bash
+   cd android && ./gradlew assembleRelease
+   ```
+
+The app is then in `android/app/build/outputs/apk/release/`. An update installs over the old app
+only when the same computer's key signed both, so keep a copy of `~/.android/debug.keystore`.
+
+If the website moves to another address, change `SITE` in `android/app/build.gradle.kts`. The
+widgets have their own copy of the 60% and streak rules in `Plan.kt`. They refresh when you leave
+the app, about every 30 minutes, at midnight in India, and when you press refresh.
+
 ## Common problems
 
 | What you see                              | What to do                                                        |

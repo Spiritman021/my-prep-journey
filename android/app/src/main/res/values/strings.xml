@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Prep Journey</string>
+    <string name="streak_widget">Day streak</string>
+    <string name="streak_widget_info">Your current streak and today\'s progress</string>
+    <string name="tasks_widget">Today\'s tasks</string>
+    <string name="tasks_widget_info">Today\'s timetable and what is done</string>
+    <string name="no_connection">Could not open My Prep Journey. Check your internet connection and try again.</string>
+    <string name="old_webview">Update Android System WebView from the Play Store, then open the app again.</string>
+    <string name="try_again">Try again</string>
+</resources>

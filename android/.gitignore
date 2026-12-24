@@ -1,0 +1,8 @@
+.gradle/
+.idea/
+.kotlin/
+*.iml
+/local.properties
+build/
+# Downloaded from the Firebase console, like .env for the website.
+/app/google-services.json
