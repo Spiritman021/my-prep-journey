@@ -1,0 +1,148 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isText(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function isDateKey(value) {
+      return value is string
+        && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isId(value) {
+      return value is string && value.matches('^[A-Za-z0-9_-]{1,64}$');
+    }
+
+    // ---- users/{uid} ----
+
+    function isValidProfile(data) {
+      return data.keys().hasOnly(['displayName', 'email', 'photoURL', 'examName',
+                                  'examDate', 'dailyGoalMinutes', 'createdAt'])
+        && data.keys().hasAll(['displayName', 'email', 'photoURL', 'examName',
+                               'examDate', 'dailyGoalMinutes', 'createdAt'])
+        && isText(data.displayName, 0, 200)
+        && isText(data.email, 0, 320)
+        && isText(data.photoURL, 0, 2048)
+        // Both exam fields are empty only between first sign-in and onboarding.
+        && ((data.examName == '' && data.examDate == '')
+            || (isText(data.examName, 1, 60) && isDateKey(data.examDate)))
+        && data.dailyGoalMinutes is int
+        && data.dailyGoalMinutes >= 30
+        && data.dailyGoalMinutes <= 960
+        && data.createdAt is timestamp;
+    }
+
+    // ---- users/{uid}/days/{YYYY-MM-DD} ----
+
+    function isValidTask(task) {
+      return task is map
+        && task.keys().hasOnly(['id', 'text', 'done'])
+        && task.keys().hasAll(['id', 'text', 'done'])
+        && isId(task.id)
+        && isText(task.text, 1, 200)
+        && task.done is bool;
+    }
+
+    function isValidTaskList(tasks) {
+      return tasks is list
+        && tasks.size() <= 3
+        && (tasks.size() < 1 || isValidTask(tasks[0]))
+        && (tasks.size() < 2 || (isValidTask(tasks[1]) && tasks[1].id != tasks[0].id))
+        && (tasks.size() < 3 || (isValidTask(tasks[2])
+              && tasks[2].id != tasks[0].id
+              && tasks[2].id != tasks[1].id));
+    }
+
+    function isValidHabitIdList(ids) {
+      return ids is list
+        && ids.size() <= 50
+        && ids.toSet().size() == ids.size()
+        && (ids.size() == 0
+            || ids.join(',').matches('^[A-Za-z0-9_-]{1,64}(,[A-Za-z0-9_-]{1,64})*$'));
+    }
+
+    // Either field may be missing: ticking a habit creates a day that has no tasks yet.
+    function isValidDay(data) {
+      return data.keys().hasOnly(['tasks', 'completedHabitIds'])
+        && isValidTaskList(data.get('tasks', []))
+        && isValidHabitIdList(data.get('completedHabitIds', []));
+    }
+
+    // ---- users/{uid}/habits/{habitId} ----
+
+    function isValidHabit(data) {
+      return data.keys().hasOnly(['name', 'archived', 'bestStreak', 'createdAt'])
+        && data.keys().hasAll(['name', 'archived', 'bestStreak', 'createdAt'])
+        && isText(data.name, 1, 60)
+        && data.archived is bool
+        && data.bestStreak is int
+        && data.bestStreak >= 0
+        && data.createdAt is timestamp;
+    }
+
+    // ---- users/{uid}/sessions/{sessionId} ----
+
+    function isValidSession(data) {
+      return data.keys().hasOnly(['subject', 'minutes', 'date', 'startedAt', 'endedAt'])
+        && data.keys().hasAll(['subject', 'minutes', 'date', 'startedAt', 'endedAt'])
+        && data.subject in ['Quant', 'Reasoning', 'English', 'Banking Awareness', 'Current Affairs']
+        && data.minutes is int
+        && data.minutes >= 1
+        && data.minutes <= 180
+        && isDateKey(data.date)
+        && data.startedAt is timestamp
+        && data.endedAt is timestamp
+        && data.startedAt < data.endedAt;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && isValidProfile(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(uid)
+        && isValidProfile(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      match /days/{day} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && isDateKey(day)
+          && isValidDay(request.resource.data);
+      }
+
+      match /habits/{habitId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && isId(habitId)
+          && isValidHabit(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(uid)
+          && isValidHabit(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+      }
+
+      match /sessions/{sessionId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && isId(sessionId)
+          && isValidSession(request.resource.data);
+        // A finished session never changes. Re-sending the same one (after a refresh
+        // or from a second tab) is accepted because it has no effect.
+        allow update: if isOwner(uid)
+          && request.resource.data == resource.data;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,202 @@
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react'
+
+const buttonStyles = {
+  primary: 'bg-accent text-on-accent hover:opacity-90',
+  secondary: 'border border-control bg-card text-ink hover:bg-well',
+  quiet: 'text-accent hover:bg-well',
+  danger: 'bg-danger text-card hover:opacity-90',
+}
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: keyof typeof buttonStyles
+}
+
+export function Button({ variant = 'secondary', className = '', ...props }: ButtonProps) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-medium transition disabled:opacity-50 ${buttonStyles[variant]} ${className}`}
+      {...props}
+    />
+  )
+}
+
+const iconPaths = {
+  edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
+  delete: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',
+  archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
+  sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5',
+  moon: 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z',
+  person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-6 8-6s8 2 8 6',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+}
+
+export function Icon({ name, className = 'size-5' }: { name: keyof typeof iconPaths; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={`shrink-0 ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={name === 'check' ? 3 : 1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={iconPaths[name]} />
+    </svg>
+  )
+}
+
+interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  icon: keyof typeof iconPaths
+  label: string
+}
+
+export function IconButton({ icon, label, ...props }: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition hover:bg-well hover:text-ink"
+      {...props}
+    >
+      <Icon name={icon} />
+    </button>
+  )
+}
+
+interface TickProps {
+  checked: boolean
+  label: string
+  disabled?: boolean
+  onChange: () => void
+}
+
+/** A large, custom-drawn checkbox that is still a real checkbox underneath. */
+export function Tick({ checked, label, disabled, onChange }: TickProps) {
+  return (
+    <span className="relative inline-flex size-11 shrink-0 items-center justify-center">
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="peer absolute inset-0 cursor-pointer appearance-none rounded-xl disabled:cursor-wait"
+      />
+      <span
+        className={`pointer-events-none flex size-7 items-center justify-center rounded-lg border-2 transition ${
+          checked ? 'border-accent bg-accent text-on-accent' : 'border-control bg-card'
+        }`}
+      >
+        {checked && <Icon name="check" className="size-4" />}
+      </span>
+    </span>
+  )
+}
+
+export const inputClass =
+  'min-h-12 w-full min-w-0 rounded-xl border border-control bg-card px-3 text-base text-ink placeholder:text-muted disabled:opacity-60'
+
+interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
+  label: string
+}
+
+export function Field({ label, ...props }: FieldProps) {
+  const id = useId()
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block font-medium">
+        {label}
+      </label>
+      <input id={id} className={inputClass} {...props} />
+    </div>
+  )
+}
+
+interface CardProps {
+  title: string
+  action?: ReactNode
+  children: ReactNode
+}
+
+export function Card({ title, action, children }: CardProps) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="rounded-2xl border border-line bg-card p-4 sm:p-6">
+      <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
+        <h2 id={id} className="text-lg font-semibold">
+          {title}
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export function Loading({ label }: { label: string }) {
+  return (
+    <div role="status" className="space-y-3 py-1">
+      <span className="sr-only">{label}</span>
+      <div className="h-11 animate-pulse rounded-xl bg-well" />
+      <div className="h-11 w-3/4 animate-pulse rounded-xl bg-well" />
+    </div>
+  )
+}
+
+export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="rounded-xl bg-danger-soft p-4 text-danger">
+      <p>{message}</p>
+      {onRetry && (
+        <Button className="mt-3" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  )
+}
+
+interface DialogProps {
+  title: string
+  onClose: () => void
+  children: ReactNode
+}
+
+/** Native modal dialog: traps focus, closes on Escape and returns focus when closed. */
+export function Dialog({ title, onClose, children }: DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  // A layout effect closes the dialog before it leaves the page, which returns focus.
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-card p-5 text-ink backdrop:bg-black/50 sm:p-6"
+    >
+      <h2 id={id} className="mb-4 text-xl font-semibold">
+        {title}
+      </h2>
+      {children}
+    </dialog>
+  )
+}
