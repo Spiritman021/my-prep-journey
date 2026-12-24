@@ -13,10 +13,10 @@ import {
   type GoalDetails,
 } from '../lib/goals'
 import { cleanText } from '../lib/plan'
-import type { Goal } from '../types'
+import { SUBJECTS, type Goal } from '../types'
 import { DragHandle, rowListeners, type DragItem } from './dragAndDrop'
 import { useNotify } from './Notifications'
-import { Button, Card, ErrorNotice, Field, IconButton, Loading, Tick } from './ui'
+import { Button, Card, ErrorNotice, Field, IconButton, Loading, SelectField, Tick } from './ui'
 
 interface MiniGoalsProps {
   uid: string
@@ -67,7 +67,7 @@ export function MiniGoals({ uid, today, goals, onPlan }: MiniGoalsProps) {
           {adding && list.length < MAX_GOALS ? (
             <div className="mt-4 rounded-xl bg-well p-4">
               <GoalForm
-                initial={{ text: '', date: '' }}
+                initial={{ text: '', subject: '', date: '' }}
                 today={today}
                 submitLabel="Add goal"
                 onCancel={() => setAdding(false)}
@@ -143,6 +143,7 @@ function GoalRow({ goal, today, onToggle, onSave, onDelete, onPlan }: GoalRowPro
             {goal.text}
           </p>
           <p className="text-sm text-muted">
+            {goal.subject && `${goal.subject} · `}
             {!goal.done && (
               <>
                 <span className={`font-medium ${overdue ? 'text-danger' : 'text-accent'}`}>
@@ -193,12 +194,13 @@ interface GoalFormProps {
 
 function GoalForm({ initial, today, submitLabel, onSubmit, onCancel }: GoalFormProps) {
   const [text, setText] = useState(initial.text)
+  const [subject, setSubject] = useState(initial.subject)
   const [date, setDate] = useState(initial.date)
   const [error, setError] = useState<string | null>(null)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const details = { text: cleanText(text, MAX_GOAL_LENGTH), date }
+    const details = { text: cleanText(text, MAX_GOAL_LENGTH), subject, date }
     const problem = goalError(details, today, initial.date)
     setError(problem)
     if (!problem) onSubmit(details)
@@ -219,6 +221,15 @@ function GoalForm({ initial, today, submitLabel, onSubmit, onCancel }: GoalFormP
         placeholder="For example, finish Quant basics"
         autoComplete="off"
         onChange={(e) => setText(e.target.value)}
+      />
+      <SelectField
+        label="Subject (optional)"
+        value={subject}
+        options={[
+          { value: '', label: 'No subject' },
+          ...SUBJECTS.map((s) => ({ value: s, label: s })),
+        ]}
+        onChange={(e) => setSubject(e.target.value as Goal['subject'])}
       />
       <Field
         label="Target date"

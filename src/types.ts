@@ -41,6 +41,8 @@ export interface PlanTask {
 export interface Goal {
   id: string
   text: string
+  /** Empty when the goal is not about one subject. */
+  subject: Subject | ''
   /** Target date, YYYY-MM-DD. */
   date: string
   done: boolean

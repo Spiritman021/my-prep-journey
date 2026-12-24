@@ -110,9 +110,10 @@ service cloud.firestore {
 
     function isValidGoal(data) {
       let tasks = data.get('tasks', {});
-      return data.keys().hasOnly(['text', 'date', 'done', 'tasks'])
+      return data.keys().hasOnly(['text', 'subject', 'date', 'done', 'tasks'])
         && data.keys().hasAll(['text', 'date', 'done'])
         && isText(data.text, 1, 100)
+        && (data.get('subject', '') == '' || isSubject(data.subject))
         && isDateKey(data.date)
         && data.done is bool
         // Timetable tasks planned for this goal: task id to whether it is done.

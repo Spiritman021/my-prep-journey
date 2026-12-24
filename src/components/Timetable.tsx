@@ -138,7 +138,11 @@ export function Timetable({
             <div className="mt-4 rounded-xl bg-well p-4">
               <PlanTaskForm
                 key={`${date}/${draft.key}`}
-                initial={{ ...BLANK, text: draft.goal?.text ?? '' }}
+                initial={{
+                  ...BLANK,
+                  text: draft.goal?.text ?? '',
+                  subject: draft.goal?.subject || BLANK.subject,
+                }}
                 initialGoalId={draft.goal?.id ?? null}
                 goals={goals}
                 submitLabel="Add task"

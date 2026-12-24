@@ -6,6 +6,7 @@ const TODAY = '2026-12-24'
 const goal = (id: string, date: string, done = false): Goal => ({
   id,
   text: id,
+  subject: '',
   date,
   done,
   tasks: {},

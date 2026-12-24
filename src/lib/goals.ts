@@ -6,7 +6,7 @@ export const MAX_GOALS = 20
 export const MAX_GOAL_LENGTH = 100
 export const MAX_TASKS_PER_GOAL = 100
 
-export type GoalDetails = Pick<Goal, 'text' | 'date'>
+export type GoalDetails = Pick<Goal, 'text' | 'subject' | 'date'>
 
 /** Goals still to reach first, each group with the nearest date first. */
 export function sortGoals(goals: readonly Goal[]): Goal[] {
@@ -24,7 +24,7 @@ export function dueLabel(date: string, today: string): string {
 }
 
 /** `savedDate` lets an overdue goal be renamed without having to move its date. */
-export function goalError(goal: GoalDetails, today: string, savedDate = ''): string | null {
+export function goalError(goal: Pick<Goal, 'text' | 'date'>, today: string, savedDate = ''): string | null {
   if (!cleanText(goal.text, MAX_GOAL_LENGTH)) return 'Enter your mini goal.'
   if (!isValidDateKey(goal.date)) return 'Choose a target date.'
   if (goal.date < today && goal.date !== savedDate) return 'Choose today or a later date.'

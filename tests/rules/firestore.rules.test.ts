@@ -278,7 +278,10 @@ describe('mini goal validation', () => {
   it('allows ticking and editing', async () => {
     await setDoc(ref(), goal())
     await assertSucceeds(updateDoc(ref(), { done: true }))
-    await assertSucceeds(updateDoc(ref(), { text: 'Finish DI', date: '2027-02-01' }))
+    await assertSucceeds(
+      updateDoc(ref(), { text: 'Finish DI', subject: 'Quant', date: '2027-02-01' }),
+    )
+    await assertSucceeds(updateDoc(ref(), { subject: '' }))
   })
 
   it('rejects bad values', async () => {
@@ -289,6 +292,8 @@ describe('mini goal validation', () => {
       { date: '' },
       { date: '15/01/2027' },
       { done: 'yes' },
+      { subject: 'Cricket' },
+      { subject: 5 },
       { tasks: 'none' },
       { tasks: { t1: 'done' } },
       { tasks: { 'bad id': true } },

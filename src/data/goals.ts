@@ -29,21 +29,27 @@ export function watchGoals(
     (snap) =>
       onData(
         sortGoals(
-          snap.docs.map((d) => ({ id: d.id, tasks: {}, ...(d.data() as Omit<Goal, 'id' | 'tasks'>) })),
+          snap.docs.map((d) => ({
+            id: d.id,
+            // Goals made by earlier versions have neither of these.
+            subject: '',
+            tasks: {},
+            ...(d.data() as Omit<Goal, 'id' | 'subject' | 'tasks'>),
+          })),
         ),
       ),
     onError,
   )
 }
 
-export function addGoal(uid: string, { text, date }: GoalDetails): Promise<void> {
-  return setDoc(doc(goalsRef(uid)), { text, date, done: false })
+export function addGoal(uid: string, { text, subject, date }: GoalDetails): Promise<void> {
+  return setDoc(doc(goalsRef(uid)), { text, subject, date, done: false })
 }
 
 export function updateGoal(
   uid: string,
   goalId: string,
-  changes: Partial<Pick<Goal, 'text' | 'date' | 'done'>>,
+  changes: Partial<Pick<Goal, 'text' | 'subject' | 'date' | 'done'>>,
 ): Promise<void> {
   return updateDoc(goalRef(uid, goalId), changes)
 }
