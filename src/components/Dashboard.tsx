@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { watchGoals } from '../data/goals'
 import { changePlanTask, savePlanOrder } from '../data/plan'
 import { useDays } from '../hooks/useDays'
+import { useDoneLessons } from '../hooks/useDoneLessons'
 import { useFocusTimer } from '../hooks/useFocusTimer'
 import { useRepeats } from '../hooks/useRepeats'
 import { useSubscription, type Subscribe } from '../hooks/useSubscription'
@@ -30,6 +31,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
   const today = useToday()
   const joined = toDateKey(profile.createdAt.toMillis())
   const days = useDays(uid, today, joined)
+  const doneLessons = useDoneLessons(uid, joined, days.liveFrom, days.data)
   const onSaveFailed = useCallback(
     () => showError('Your focus session could not be saved.'),
     [showError],
@@ -134,7 +136,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
         </div>
         {/* Next to the timetable on a wide screen, and just above it on a phone. */}
         <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">
-          <ClassList onPlan={(lesson) => planLesson(lesson, date)} />
+          <ClassList done={doneLessons} onPlan={(lesson) => planLesson(lesson, date)} />
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-3">
           <Timetable

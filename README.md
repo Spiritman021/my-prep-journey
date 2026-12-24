@@ -141,7 +141,9 @@ JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$P
 ## Class lists
 
 The **Classes** card lists the classes of a batch, for every signed-in user. With more than one
-list, buttons choose which one shows. Drag a class onto a day to plan it. Each list is a file in `data/`, with the first class at the top, saved in Firestore under
+list, buttons choose which one shows. Drag a class onto a day to plan it.
+Once its task is done on any day, the class is crossed out. They are matched by name and subject,
+so a task whose name was changed does not count. Each list is a file in `data/`, with the first class at the top, saved in Firestore under
 `courses`. Nobody can change it from the app. To add classes or a new batch, edit or add a file,
 then save it with its name:
 

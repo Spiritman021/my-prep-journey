@@ -81,5 +81,5 @@ export function useDays(uid: string, today: string, joined: string) {
     if (online) setStored((s) => (s && (s.fromCache || s.failed) ? null : s))
   }, [online])
 
-  return { ...live, counted, historyLoading }
+  return { ...live, liveFrom, counted, historyLoading }
 }
