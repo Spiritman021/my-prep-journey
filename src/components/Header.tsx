@@ -48,7 +48,7 @@ function AccountDialog({ user, onDeleteConfirmed, onClose }: HeaderProps & { onC
     return (
       <Dialog title="Delete your account and data?" onClose={onClose}>
         <p>
-          This permanently deletes your exam details, timetables, streak and study sessions. It cannot
+          This permanently deletes your exam details, mini goals, timetables, streak and study sessions. It cannot
           be undone.
         </p>
         <p className="mt-3 text-muted">

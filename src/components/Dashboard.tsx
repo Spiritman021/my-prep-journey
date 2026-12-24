@@ -7,6 +7,7 @@ import type { UserProfile } from '../types'
 import { DayStreak } from './DayStreak'
 import { ExamCountdown } from './ExamCountdown'
 import { FocusTimer } from './FocusTimer'
+import { MiniGoals } from './MiniGoals'
 import { useNotify } from './Notifications'
 import { Timetable } from './Timetable'
 
@@ -23,20 +24,19 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
 
   return (
     <main className="mx-auto grid max-w-5xl gap-4 px-4 pb-10 lg:grid-cols-2 lg:items-start lg:gap-6">
-      <div className="lg:col-span-2">
-        <ExamCountdown uid={uid} profile={profile} today={today} />
+      <ExamCountdown uid={uid} profile={profile} today={today} />
+      <DayStreak
+        uid={uid}
+        today={today}
+        joined={joined}
+        savedBest={profile.bestStreak ?? 0}
+        days={days}
+      />
+      <div className="min-w-0 lg:col-span-2">
+        <MiniGoals uid={uid} today={today} />
       </div>
       <Timetable uid={uid} today={today} days={days} timer={timer} />
-      <div className="grid min-w-0 gap-4 lg:gap-6">
-        <FocusTimer uid={uid} today={today} goalMinutes={profile.dailyGoalMinutes} timer={timer} />
-        <DayStreak
-          uid={uid}
-          today={today}
-          joined={joined}
-          savedBest={profile.bestStreak ?? 0}
-          days={days}
-        />
-      </div>
+      <FocusTimer uid={uid} today={today} goalMinutes={profile.dailyGoalMinutes} timer={timer} />
     </main>
   )
 }

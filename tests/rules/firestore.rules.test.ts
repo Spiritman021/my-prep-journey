@@ -45,6 +45,12 @@ const profile = (overrides = {}) => ({
   ...overrides,
 })
 const habit = () => ({ name: '1 mock test', archived: false, bestStreak: 0 })
+const goal = (overrides = {}) => ({
+  text: 'Finish Quant basics',
+  date: '2027-01-15',
+  done: false,
+  ...overrides,
+})
 const session = (overrides = {}) => ({
   subject: 'Quant',
   minutes: 25,
@@ -61,6 +67,7 @@ const planOf = (count: number) =>
 const documentsOf = (uid: string) => [
   { path: `users/${uid}`, data: profile() },
   { path: `users/${uid}/days/${DAY}`, data: { plan: planOf(2), doneTaskIds: ['t0'] } },
+  { path: `users/${uid}/goals/g1`, data: goal() },
   { path: `users/${uid}/habits/h1`, data: habit() },
   { path: `users/${uid}/sessions/s1`, data: session() },
 ]
@@ -108,7 +115,7 @@ describe('isolation between users', () => {
   })
 
   it('user A cannot list user B, or everyone', async () => {
-    for (const name of ['days', 'habits', 'sessions']) {
+    for (const name of ['days', 'goals', 'habits', 'sessions']) {
       await assertFails(getDocs(collection(asA, `users/${B}/${name}`)))
       await assertFails(getDocs(collectionGroup(asA, name)))
     }
@@ -256,6 +263,30 @@ describe('habits from the first version', () => {
     await assertFails(updateDoc(doc(asA, path), { name: 'New' }))
     await assertSucceeds(deleteDoc(doc(asA, path)))
     await assertFails(setDoc(doc(asA, path), habit()))
+  })
+})
+
+describe('mini goal validation', () => {
+  const ref = () => doc(asA, `users/${A}/goals/g1`)
+
+  it('allows ticking and editing', async () => {
+    await setDoc(ref(), goal())
+    await assertSucceeds(updateDoc(ref(), { done: true }))
+    await assertSucceeds(updateDoc(ref(), { text: 'Finish DI', date: '2027-02-01' }))
+  })
+
+  it('rejects bad values', async () => {
+    for (const bad of [
+      { text: '' },
+      { text: 'x'.repeat(101) },
+      { text: 5 },
+      { date: '' },
+      { date: '15/01/2027' },
+      { done: 'yes' },
+      { extra: 1 },
+    ]) {
+      await assertFails(setDoc(ref(), goal(bad)))
+    }
   })
 })
 

@@ -100,6 +100,16 @@ service cloud.firestore {
         && isValidDoneList(data.get('doneTaskIds', []));
     }
 
+    // ---- users/{uid}/goals/{goalId} ----
+
+    function isValidGoal(data) {
+      return data.keys().hasOnly(['text', 'date', 'done'])
+        && data.keys().hasAll(['text', 'date', 'done'])
+        && isText(data.text, 1, 100)
+        && isDateKey(data.date)
+        && data.done is bool;
+    }
+
     // ---- users/{uid}/sessions/{sessionId} ----
 
     function isValidSession(data) {
@@ -136,6 +146,13 @@ service cloud.firestore {
           && (request.resource.data.get('plan', {}) == resource.data.get('plan', {})
               || isValidPlan(request.resource.data.get('plan', {})))
           && isValidDoneList(request.resource.data.get('doneTaskIds', []));
+      }
+
+      match /goals/{goalId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && isId(goalId)
+          && isValidGoal(request.resource.data);
       }
 
       // No longer used. Kept readable and deletable so old accounts can be deleted fully.

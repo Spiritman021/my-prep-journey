@@ -37,6 +37,15 @@ export interface PlanTask {
   time: string
 }
 
+/** A smaller target on the way to the exam. */
+export interface Goal {
+  id: string
+  text: string
+  /** Target date, YYYY-MM-DD. */
+  date: string
+  done: boolean
+}
+
 export interface DayDoc {
   plan: PlanTask[]
   /** Tasks whose timer ran to the end. */

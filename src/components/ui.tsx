@@ -74,6 +74,36 @@ export function IconButton({ icon, label, ...props }: IconButtonProps) {
   )
 }
 
+interface TickProps {
+  checked: boolean
+  label: string
+  disabled?: boolean
+  onChange: () => void
+}
+
+/** A large, custom-drawn checkbox that is still a real checkbox underneath. */
+export function Tick({ checked, label, disabled, onChange }: TickProps) {
+  return (
+    <span className="relative inline-flex size-11 shrink-0 items-center justify-center">
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="peer absolute inset-0 cursor-pointer appearance-none rounded-xl disabled:cursor-wait"
+      />
+      <span
+        className={`pointer-events-none flex size-7 items-center justify-center rounded-lg border-2 transition ${
+          checked ? 'border-accent bg-accent text-on-accent' : 'border-control bg-card'
+        }`}
+      >
+        {checked && <Icon name="check" className="size-4" />}
+      </span>
+    </span>
+  )
+}
+
 const inputClass =
   'min-h-12 w-full min-w-0 rounded-xl border border-control bg-card px-3 text-base text-ink placeholder:text-muted disabled:opacity-60'
 

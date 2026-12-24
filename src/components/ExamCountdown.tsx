@@ -22,14 +22,14 @@ export function ExamCountdown({ uid, profile, today }: ExamCountdownProps) {
   return (
     <section
       aria-label="Exam countdown"
-      className="flex items-start justify-between gap-3 rounded-2xl bg-hero p-5 text-on-hero sm:p-6"
+      className="flex min-w-0 items-start justify-between gap-3 rounded-2xl bg-hero lg:self-stretch p-5 text-on-hero sm:p-6"
     >
-      <div className="min-w-0">
-        <h1 className="text-lg font-semibold break-words">{profile.examName}</h1>
+      <div className="min-w-0 lg:self-center">
+        <h1 className="text-lg lg:text-2xl font-semibold break-words">{profile.examName}</h1>
         {countdown.kind === 'upcoming' && (
           <p className="my-1">
-            <span className="text-5xl font-bold tabular-nums">{countdown.days}</span>{' '}
-            <span className="text-xl font-medium">{dayWord} left</span>
+            <span className="text-5xl font-bold tabular-nums lg:text-8xl">{countdown.days}</span>{' '}
+            <span className="text-xl font-medium lg:text-3xl">{dayWord} left</span>
           </p>
         )}
         {countdown.kind === 'today' && (

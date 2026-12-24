@@ -38,7 +38,7 @@ export function DayStreak({ uid, today, joined, savedBest, days }: DayStreakProp
             <Count label="Current" value={current} />
             <Count label="Best" value={current === null ? null : best} />
           </dl>
-          <ol aria-label="Last 7 days" className="mt-5 grid grid-cols-7 gap-1.5">
+          <ol aria-label="Last 7 days" className="mt-4 grid grid-cols-7 gap-1.5">
             {lastDays(today, 7).map((day) => {
               const { total, percent, counts } = dayProgress(days.data?.get(day))
               const name = formatDateKey(day, { weekday: 'long', day: 'numeric', month: 'long' })
@@ -64,7 +64,7 @@ export function DayStreak({ uid, today, joined, savedBest, days }: DayStreakProp
               )
             })}
           </ol>
-          <p className="mt-4 text-muted">
+          <p className="mt-3 text-sm text-muted">
             A day counts when at least 60% of its timetable is done. A day with no timetable breaks
             the streak.
           </p>

@@ -1,7 +1,7 @@
 # My Prep Journey
 
 A simple daily dashboard for students preparing for IBPS, SBI and RBI exams: exam countdown,
-a timetable for upcoming days with a timer for each task, and a day streak. Built with React, Vite, TypeScript, Tailwind CSS
+mini goals, a timetable for upcoming days with a timer for each task, and a day streak. Built with React, Vite, TypeScript, Tailwind CSS
 and Firebase. It runs on Firebase's free Spark plan.
 
 ## What you need
@@ -151,6 +151,7 @@ JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$P
 ## How it works
 
 - **Dates** always use India time (Asia/Kolkata), whatever the device is set to.
+- **Mini goals** are smaller targets with their own date, up to 20 at a time. They do not affect the streak.
 - **Timetable**: plan today and the next 13 days, up to 12 tasks a day. Each task has its own timer length.
 - **A task is done** only when its timer runs to the end. It counts for the day it was planned on, and only today's tasks can be started.
 - **Day streak**: a day counts when at least 60% of its tasks are done. A day with no timetable breaks the streak. Today never breaks it before midnight.
