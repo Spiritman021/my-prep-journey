@@ -1,4 +1,4 @@
-import { SUBJECTS, type CompletedSession, type Subject } from '../types'
+import { SUBJECTS, type CompletedSession, type Subject, type TimerTask } from '../types'
 
 export const MAX_FOCUS_MINUTES = 180
 export const MAX_BREAK_MINUTES = 60
@@ -12,6 +12,8 @@ interface ActiveTimer {
   focusMinutes: number
   breakMinutes: number
   startedAt: number
+  /** Set when the timer belongs to a timetable task. */
+  task: TimerTask | null
 }
 
 /** The remaining time is always derived from timestamps, never counted down. */
@@ -26,6 +28,7 @@ export interface TimerSettings {
   subject: Subject
   focusMinutes: number
   breakMinutes: number
+  task: TimerTask | null
 }
 
 export function startTimer(settings: TimerSettings, sessionId: string, now: number): TimerState {
@@ -79,6 +82,7 @@ export function advanceTimer(state: TimerState, now: number): Advance {
         minutes: current.focusMinutes,
         startedAt: current.startedAt,
         endedAt: current.endsAt,
+        task: current.task,
       }
       current =
         current.breakMinutes > 0
@@ -109,6 +113,13 @@ export function formatMinutes(total: number): string {
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`
 }
 
+function parseTask(value: unknown): TimerTask | null {
+  const t = (value ?? {}) as Record<string, unknown>
+  return typeof t.id === 'string' && typeof t.text === 'string' && typeof t.date === 'string'
+    ? { id: t.id, text: t.text, date: t.date }
+    : null
+}
+
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
@@ -126,7 +137,7 @@ export function parseTimer(json: string | null): TimerState {
       isNumber(t.startedAt) &&
       ((t.status === 'running' && isNumber(t.endsAt)) ||
         (t.status === 'paused' && isNumber(t.remainingMs)))
-    return valid ? (t as unknown as TimerState) : IDLE
+    return valid ? ({ ...t, task: parseTask(t.task) } as unknown as TimerState) : IDLE
   } catch {
     return IDLE
   }

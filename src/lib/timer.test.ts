@@ -14,7 +14,7 @@ import {
 const MIN = 60_000
 const T0 = Date.parse('2026-03-10T10:00:00+05:30')
 const start = (breakMinutes = 5) =>
-  startTimer({ subject: 'Quant', focusMinutes: 25, breakMinutes }, 's1', T0)
+  startTimer({ subject: 'Quant', focusMinutes: 25, breakMinutes, task: null }, 's1', T0)
 
 describe('focus timer', () => {
   it('derives remaining time from the clock', () => {
@@ -38,6 +38,7 @@ describe('focus timer', () => {
       minutes: 25,
       startedAt: T0,
       endedAt: T0 + 25 * MIN,
+      task: null,
     })
     expect(first.finished).toBe('focus')
     expect(first.state).toMatchObject({ phase: 'break', endsAt: T0 + 30 * MIN })
@@ -61,6 +62,20 @@ describe('focus timer', () => {
     expect(parseTimer(JSON.stringify(start()))).toEqual(start())
     const paused = pauseTimer(start(), T0 + MIN)
     expect(parseTimer(JSON.stringify(paused))).toEqual(paused)
+  })
+
+  it('keeps the timetable task through pause, refresh and finish', () => {
+    const task = { id: 't1', text: 'DI sets', date: '2026-03-10' }
+    const settings = { subject: 'Quant' as const, focusMinutes: 25, breakMinutes: 0, task }
+    const paused = pauseTimer(startTimer(settings, 's1', T0), T0 + MIN)
+    const resumed = resumeTimer(parseTimer(JSON.stringify(paused)), T0 + 2 * MIN)
+    expect(advanceTimer(resumed, T0 + 25 * MIN).completed).toBeNull()
+    expect(advanceTimer(resumed, T0 + 26 * MIN).completed?.task).toEqual(task)
+  })
+
+  it('reads a timer saved before timetables existed', () => {
+    const { task: _task, ...old } = start() as unknown as Record<string, unknown>
+    expect(parseTimer(JSON.stringify(old))).toEqual(start())
   })
 
   it('ignores damaged saved data', () => {

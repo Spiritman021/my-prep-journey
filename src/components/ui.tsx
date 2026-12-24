@@ -5,6 +5,7 @@ import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type SelectHTMLAttributes,
 } from 'react'
 
 const buttonStyles = {
@@ -31,7 +32,6 @@ export function Button({ variant = 'secondary', className = '', ...props }: Butt
 const iconPaths = {
   edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
   delete: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',
-  archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
   sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5',
   moon: 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z',
   person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-6 8-6s8 2 8 6',
@@ -74,37 +74,7 @@ export function IconButton({ icon, label, ...props }: IconButtonProps) {
   )
 }
 
-interface TickProps {
-  checked: boolean
-  label: string
-  disabled?: boolean
-  onChange: () => void
-}
-
-/** A large, custom-drawn checkbox that is still a real checkbox underneath. */
-export function Tick({ checked, label, disabled, onChange }: TickProps) {
-  return (
-    <span className="relative inline-flex size-11 shrink-0 items-center justify-center">
-      <input
-        type="checkbox"
-        aria-label={label}
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-        className="peer absolute inset-0 cursor-pointer appearance-none rounded-xl disabled:cursor-wait"
-      />
-      <span
-        className={`pointer-events-none flex size-7 items-center justify-center rounded-lg border-2 transition ${
-          checked ? 'border-accent bg-accent text-on-accent' : 'border-control bg-card'
-        }`}
-      >
-        {checked && <Icon name="check" className="size-4" />}
-      </span>
-    </span>
-  )
-}
-
-export const inputClass =
+const inputClass =
   'min-h-12 w-full min-w-0 rounded-xl border border-control bg-card px-3 text-base text-ink placeholder:text-muted disabled:opacity-60'
 
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -123,6 +93,27 @@ export function Field({ label, ...props }: FieldProps) {
   )
 }
 
+interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  label: string
+  options: readonly string[]
+}
+
+export function SelectField({ label, options, ...props }: SelectFieldProps) {
+  const id = useId()
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block font-medium">
+        {label}
+      </label>
+      <select id={id} className={inputClass} {...props}>
+        {options.map((option) => (
+          <option key={option}>{option}</option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
 interface CardProps {
   title: string
   action?: ReactNode
@@ -132,7 +123,7 @@ interface CardProps {
 export function Card({ title, action, children }: CardProps) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="rounded-2xl border border-line bg-card p-4 sm:p-6">
+    <section aria-labelledby={id} className="min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-6">
       <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
         <h2 id={id} className="text-lg font-semibold">
           {title}

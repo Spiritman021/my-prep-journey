@@ -48,8 +48,8 @@ function AccountDialog({ user, onDeleteConfirmed, onClose }: HeaderProps & { onC
     return (
       <Dialog title="Delete your account and data?" onClose={onClose}>
         <p>
-          This permanently deletes your exam details, tasks, habits, streaks and study sessions. It
-          cannot be undone.
+          This permanently deletes your exam details, timetables, streak and study sessions. It cannot
+          be undone.
         </p>
         <p className="mt-3 text-muted">
           Google will ask you to choose your account once more, to confirm it is you.

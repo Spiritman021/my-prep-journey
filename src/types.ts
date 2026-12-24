@@ -19,28 +19,36 @@ export interface UserProfile {
   /** YYYY-MM-DD, or empty until onboarding is finished. */
   examDate: string
   dailyGoalMinutes: number
+  /** Missing on profiles made before day streaks existed. */
+  bestStreak?: number
   createdAt: Timestamp
 }
 
 export type ExamDetails = Pick<UserProfile, 'examName' | 'examDate' | 'dailyGoalMinutes'>
 
-export interface Task {
+/** One entry in a day's timetable. */
+export interface PlanTask {
   id: string
   text: string
-  done: boolean
+  subject: Subject
+  /** Length of this task's timer. */
+  minutes: number
+  /** Planned start as HH:MM, or empty. */
+  time: string
 }
 
 export interface DayDoc {
-  tasks: Task[]
-  completedHabitIds: string[]
+  plan: PlanTask[]
+  /** Tasks whose timer ran to the end. */
+  doneTaskIds: string[]
 }
 
-export interface Habit {
+/** The timetable task a timer was started for. */
+export interface TimerTask {
   id: string
-  name: string
-  archived: boolean
-  bestStreak: number
-  createdAtMs: number
+  text: string
+  /** The day the task is planned on, which gets the credit even if it ends after midnight. */
+  date: string
 }
 
 /** A finished focus session, as plain data. Written once to users/{uid}/sessions/{id}. */
@@ -50,4 +58,6 @@ export interface CompletedSession {
   minutes: number
   startedAt: number
   endedAt: number
+  /** Null for a free focus session. */
+  task: TimerTask | null
 }

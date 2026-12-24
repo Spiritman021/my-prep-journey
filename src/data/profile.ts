@@ -1,6 +1,5 @@
 import type { User } from 'firebase/auth'
 import {
-  collection,
   doc,
   onSnapshot,
   runTransaction,
@@ -12,11 +11,6 @@ import { db } from '../firebase'
 import type { ExamDetails, UserProfile } from '../types'
 
 const DEFAULT_GOAL_MINUTES = 240
-const DEFAULT_HABITS = [
-  { id: 'default-1', name: '1 mock test' },
-  { id: 'default-2', name: '20 min current affairs' },
-  { id: 'default-3', name: '1 puzzle set' },
-]
 
 const profileRef = (uid: string) => doc(db, 'users', uid)
 
@@ -32,7 +26,7 @@ export function watchProfile(
   )
 }
 
-/** Creates the profile and default habits together, only if there is no profile yet. */
+/** Creates the profile, only if there is none yet. */
 export async function createProfileIfMissing(user: User): Promise<void> {
   await runTransaction(db, async (tx) => {
     const ref = profileRef(user.uid)
@@ -45,19 +39,16 @@ export async function createProfileIfMissing(user: User): Promise<void> {
       examName: '',
       examDate: '',
       dailyGoalMinutes: DEFAULT_GOAL_MINUTES,
+      bestStreak: 0,
       createdAt: serverTimestamp(),
     })
-    for (const { id, name } of DEFAULT_HABITS) {
-      tx.set(doc(collection(ref, 'habits'), id), {
-        name,
-        archived: false,
-        bestStreak: 0,
-        createdAt: serverTimestamp(),
-      })
-    }
   })
 }
 
 export function saveExamDetails(uid: string, details: ExamDetails): Promise<void> {
   return updateDoc(profileRef(uid), { ...details })
+}
+
+export function saveBestStreak(uid: string, bestStreak: number): Promise<void> {
+  return updateDoc(profileRef(uid), { bestStreak })
 }

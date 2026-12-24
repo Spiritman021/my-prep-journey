@@ -40,8 +40,8 @@ export function Landing() {
       <main className="my-auto pb-20">
         <h1 className="text-4xl font-bold tracking-tight text-balance">My Prep Journey</h1>
         <p className="mt-4 text-lg text-muted">
-          One calm page for your IBPS, SBI or RBI preparation: days left, three tasks for today, a
-          focus timer and your streaks.
+          One calm page for your IBPS, SBI or RBI preparation: days left, your timetable, a
+          timer for every task and your day streak.
         </p>
         <Button variant="primary" className="mt-8 w-full" disabled={busy} onClick={signIn}>
           <span className="rounded-full bg-white p-1">

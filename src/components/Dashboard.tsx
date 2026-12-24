@@ -1,31 +1,42 @@
 import { useCallback } from 'react'
-import { watchHabits } from '../data/habits'
 import { useDays } from '../hooks/useDays'
-import { useSubscription, type Subscribe } from '../hooks/useSubscription'
+import { useFocusTimer } from '../hooks/useFocusTimer'
 import { useToday } from '../hooks/useToday'
-import type { Habit, UserProfile } from '../types'
-import { DailyTasks } from './DailyTasks'
+import { toDateKey } from '../lib/dates'
+import type { UserProfile } from '../types'
+import { DayStreak } from './DayStreak'
 import { ExamCountdown } from './ExamCountdown'
 import { FocusTimer } from './FocusTimer'
-import { StreakTracker } from './StreakTracker'
+import { useNotify } from './Notifications'
+import { Timetable } from './Timetable'
 
 export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile }) {
+  const { showError } = useNotify()
   const today = useToday()
-  const habits = useSubscription(
-    useCallback<Subscribe<Habit[]>>((onData, onError) => watchHabits(uid, onData, onError), [uid]),
+  const joined = toDateKey(profile.createdAt.toMillis())
+  const days = useDays(uid, today, joined)
+  const onSaveFailed = useCallback(
+    () => showError('Your focus session could not be saved.'),
+    [showError],
   )
-  const days = useDays(uid, today, habits.data)
+  const timer = useFocusTimer(uid, onSaveFailed)
 
   return (
     <main className="mx-auto grid max-w-5xl gap-4 px-4 pb-10 lg:grid-cols-2 lg:items-start lg:gap-6">
       <div className="lg:col-span-2">
         <ExamCountdown uid={uid} profile={profile} today={today} />
       </div>
-      <DailyTasks uid={uid} today={today} days={days} />
-      <div className="lg:row-span-2">
-        <FocusTimer uid={uid} today={today} goalMinutes={profile.dailyGoalMinutes} />
+      <Timetable uid={uid} today={today} days={days} timer={timer} />
+      <div className="grid min-w-0 gap-4 lg:gap-6">
+        <FocusTimer uid={uid} today={today} goalMinutes={profile.dailyGoalMinutes} timer={timer} />
+        <DayStreak
+          uid={uid}
+          today={today}
+          joined={joined}
+          savedBest={profile.bestStreak ?? 0}
+          days={days}
+        />
       </div>
-      <StreakTracker uid={uid} today={today} habits={habits} days={days} />
     </main>
   )
 }

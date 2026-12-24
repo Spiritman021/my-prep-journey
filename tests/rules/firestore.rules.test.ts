@@ -11,6 +11,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -43,13 +44,7 @@ const profile = (overrides = {}) => ({
   createdAt: serverTimestamp(),
   ...overrides,
 })
-const habit = (overrides = {}) => ({
-  name: '1 mock test',
-  archived: false,
-  bestStreak: 0,
-  createdAt: serverTimestamp(),
-  ...overrides,
-})
+const habit = () => ({ name: '1 mock test', archived: false, bestStreak: 0 })
 const session = (overrides = {}) => ({
   subject: 'Quant',
   minutes: 25,
@@ -58,12 +53,14 @@ const session = (overrides = {}) => ({
   endedAt: Timestamp.fromMillis(1_773_118_500_000),
   ...overrides,
 })
-const task = (id: string, overrides = {}) => ({ id, text: `Task ${id}`, done: false, ...overrides })
+const task = (overrides = {}) => ({ text: 'DI sets', subject: 'Quant', minutes: 25, time: '', ...overrides })
+const planOf = (count: number) =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [`t${i}`, task({ time: '06:30' })]))
 
 /** One valid document of every kind, for the given user. */
 const documentsOf = (uid: string) => [
   { path: `users/${uid}`, data: profile() },
-  { path: `users/${uid}/days/${DAY}`, data: { tasks: [task('1')], completedHabitIds: ['h1'] } },
+  { path: `users/${uid}/days/${DAY}`, data: { plan: planOf(2), doneTaskIds: ['t0'] } },
   { path: `users/${uid}/habits/h1`, data: habit() },
   { path: `users/${uid}/sessions/s1`, data: session() },
 ]
@@ -105,7 +102,7 @@ describe('isolation between users', () => {
   }
 
   it('user A cannot create new documents under user B', async () => {
-    await assertFails(setDoc(doc(asA, `users/${B}/days/2026-03-11`), { tasks: [] }))
+    await assertFails(setDoc(doc(asA, `users/${B}/days/2026-03-11`), { plan: {} }))
     await assertFails(setDoc(doc(asA, `users/${B}/habits/new`), habit()))
     await assertFails(setDoc(doc(asA, `users/${B}/sessions/new`), session()))
   })
@@ -126,7 +123,7 @@ describe('isolation between users', () => {
 })
 
 describe('owner access', () => {
-  for (const { path, data } of documentsOf(A)) {
+  for (const { path, data } of documentsOf(A).filter((d) => !d.path.includes('/habits/'))) {
     it(`user A can write, read and delete ${path}`, async () => {
       await assertSucceeds(setDoc(doc(asA, path), data))
       await assertSucceeds(getDoc(doc(asA, path)))
@@ -138,9 +135,6 @@ describe('owner access', () => {
     await assertSucceeds(getDocs(collection(asA, `users/${A}/days`)))
     await assertSucceeds(
       getDocs(query(collection(asA, `users/${A}/sessions`), where('date', '==', DAY))),
-    )
-    await assertSucceeds(
-      getDocs(query(collection(asA, `users/${A}/habits`), where('archived', '==', false))),
     )
   })
 })
@@ -165,6 +159,8 @@ describe('profile validation', () => {
       { dailyGoalMinutes: 961 },
       { dailyGoalMinutes: '240' },
       { displayName: 5 },
+      { bestStreak: -1 },
+      { bestStreak: 'ten' },
       { role: 'admin' },
       { createdAt: Timestamp.fromMillis(0) },
     ]) {
@@ -172,79 +168,94 @@ describe('profile validation', () => {
     }
     await setDoc(ref(), profile())
     await assertFails(updateDoc(ref(), { createdAt: Timestamp.fromMillis(0) }))
+    await assertSucceeds(updateDoc(ref(), { bestStreak: 5 }))
   })
 })
 
 describe('day validation', () => {
   const ref = (day = DAY) => doc(asA, `users/${A}/days/${day}`)
 
-  it('accepts up to three tasks and rejects a fourth', async () => {
-    await assertSucceeds(setDoc(ref(), { tasks: [task('1'), task('2'), task('3')] }))
-    await assertFails(setDoc(ref(), { tasks: [task('1'), task('2'), task('3'), task('4')] }))
-    await assertFails(updateDoc(ref(), { tasks: arrayUnion(task('4')) }))
+  it('accepts a full timetable of 12 and rejects a 13th task', async () => {
+    await assertSucceeds(setDoc(ref(), { plan: planOf(12) }))
+    await assertSucceeds(setDoc(ref(), { plan: { t0: task({ text: 'Edited' }) } }, { merge: true }))
+    await assertFails(setDoc(ref(), { plan: { extra: task() } }, { merge: true }))
+    await assertFails(setDoc(ref('2026-03-11'), { plan: planOf(13) }))
+  })
+
+  it('accepts tasks for upcoming days and removing one', async () => {
+    await assertSucceeds(setDoc(ref('2027-01-05'), { plan: planOf(2) }))
+    await assertSucceeds(
+      setDoc(ref('2027-01-05'), { plan: { t0: deleteField() } }, { merge: true }),
+    )
   })
 
   it('rejects a malformed task in any position', async () => {
     const malformed = [
-      task('x', { text: '' }),
-      task('x', { text: 'x'.repeat(201) }),
-      task('x', { text: 5 }),
-      task('x', { done: 'yes' }),
-      task('x', { extra: 1 }),
-      { id: 'x', text: 'no done flag' },
-      'not a map',
+      { text: '' },
+      { text: 'x'.repeat(201) },
+      { subject: 'Cricket' },
+      { minutes: 0 },
+      { minutes: 181 },
+      { minutes: 2.5 },
+      { time: '25:00' },
+      { time: null },
+      { text: 5 },
+      { text: ['list'] },
+      { subject: 5 },
+      { minutes: '25' },
+      { extra: 1 },
     ]
-    for (const bad of malformed) {
-      await assertFails(setDoc(ref(), { tasks: [bad] }))
-      await assertFails(setDoc(ref(), { tasks: [task('1'), bad] }))
-      await assertFails(setDoc(ref(), { tasks: [task('1'), task('2'), bad] }))
+    for (const bad of malformed) await assertFails(setDoc(ref(), { plan: { a: task(bad) } }))
+    for (let position = 0; position < 12; position++) {
+      const plan = { ...planOf(12), [`t${position}`]: task({ minutes: 999 }) }
+      await assertFails(setDoc(ref(), { plan }))
     }
+    const { time: _time, ...withoutTime } = task()
+    await assertFails(setDoc(ref(), { plan: { a: withoutTime } }))
+    await assertFails(setDoc(ref(), { plan: { a: 'not a task' } }))
+    await assertFails(setDoc(ref(), { plan: [task()] }))
+    await assertFails(setDoc(ref(), { plan: { 'bad id': task() } }))
   })
 
-  it('rejects duplicate task ids', async () => {
-    await assertFails(setDoc(ref(), { tasks: [task('1'), task('1')] }))
-    await assertFails(setDoc(ref(), { tasks: [task('1'), task('2'), task('1')] }))
+  it('accepts marking a task done together with its session', async () => {
+    await setDoc(ref(), { plan: planOf(12) })
+    const batch = writeBatch(asA)
+    batch.set(doc(asA, `users/${A}/sessions/s1`), session())
+    batch.set(ref(), { doneTaskIds: arrayUnion('t0') }, { merge: true })
+    await assertSucceeds(batch.commit())
   })
 
-  it('accepts a habit tick on a day with no tasks', async () => {
-    await assertSucceeds(
-      setDoc(ref(), { completedHabitIds: arrayUnion('h1') }, { merge: true }),
-    )
-  })
-
-  it('rejects bad habit lists, extra fields and bad day ids', async () => {
-    await assertFails(setDoc(ref(), { completedHabitIds: 'h1' }))
-    await assertFails(setDoc(ref(), { completedHabitIds: ['h1', 'h1'] }))
-    await assertFails(setDoc(ref(), { completedHabitIds: ['has space'] }))
+  it('rejects bad done lists, extra fields and bad day ids', async () => {
+    await assertFails(setDoc(ref(), { doneTaskIds: 't0' }))
+    await assertFails(setDoc(ref(), { doneTaskIds: ['t0', 't0'] }))
+    await assertFails(setDoc(ref(), { doneTaskIds: ['has space'] }))
     await assertFails(
-      setDoc(ref(), { completedHabitIds: Array.from({ length: 51 }, (_, i) => `h${i}`) }),
+      setDoc(ref(), { doneTaskIds: Array.from({ length: 51 }, (_, i) => `t${i}`) }),
     )
     await assertFails(setDoc(ref(), { notes: 'hi' }))
-    await assertFails(setDoc(ref('today'), { tasks: [] }))
+    await assertFails(setDoc(ref('today'), { plan: {} }))
+  })
+
+  it('can add a timetable to a day saved by the first version, but not change its old fields', async () => {
+    const old = { tasks: [{ id: '1', text: 'Old task', done: false }], completedHabitIds: ['h1'] }
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore() as unknown as Firestore, `users/${A}/days/${DAY}`), old)
+    })
+    await assertSucceeds(setDoc(ref(), { plan: planOf(1) }, { merge: true }))
+    await assertFails(setDoc(ref(), { tasks: [] }, { merge: true }))
   })
 })
 
-describe('habit validation', () => {
-  const ref = () => doc(asA, `users/${A}/habits/h1`)
-
-  it('allows rename, archive and best streak updates', async () => {
-    await setDoc(ref(), habit())
-    await assertSucceeds(updateDoc(ref(), { name: '2 mock tests' }))
-    await assertSucceeds(updateDoc(ref(), { bestStreak: 4 }))
-    await assertSucceeds(updateDoc(ref(), { archived: true }))
-  })
-
-  it('rejects bad values', async () => {
-    for (const bad of [
-      { name: '' },
-      { name: 'x'.repeat(61) },
-      { archived: 'no' },
-      { bestStreak: -1 },
-      { bestStreak: 1.5 },
-      { extra: 1 },
-    ]) {
-      await assertFails(setDoc(ref(), habit(bad)))
-    }
+describe('habits from the first version', () => {
+  it('can be read and deleted by their owner, but not written', async () => {
+    const path = `users/${A}/habits/h1`
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore() as unknown as Firestore, path), habit())
+    })
+    await assertSucceeds(getDoc(doc(asA, path)))
+    await assertFails(updateDoc(doc(asA, path), { name: 'New' }))
+    await assertSucceeds(deleteDoc(doc(asA, path)))
+    await assertFails(setDoc(doc(asA, path), habit()))
   })
 })
 
@@ -270,14 +281,5 @@ describe('session validation', () => {
     ]) {
       await assertFails(setDoc(ref(), session(bad)))
     }
-  })
-})
-
-describe('first sign-in', () => {
-  it('can create the profile and default habits in one batch', async () => {
-    const batch = writeBatch(asA)
-    batch.set(doc(asA, `users/${A}`), profile())
-    for (const id of ['h1', 'h2', 'h3']) batch.set(doc(asA, `users/${A}/habits/${id}`), habit())
-    await assertSucceeds(batch.commit())
   })
 })

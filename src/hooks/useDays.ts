@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchDays, watchDays, type Days } from '../data/days'
-import { addDays, toDateKey } from '../lib/dates'
-import { doneDatesFor, needsOlderDays } from '../lib/streaks'
-import type { Habit } from '../types'
+import { addDays } from '../lib/dates'
+import { PLAN_DAYS } from '../lib/plan'
+import { countedDays, needsOlderDays } from '../lib/streaks'
 import { useOnline } from './useOnline'
 import { useSubscription, type Subscribe } from './useSubscription'
 
-const LIVE_DAYS = 7
+const PAST_DAYS = 7
 const OLDER_CHUNK_DAYS = 30
 
 interface OlderDays {
@@ -19,16 +19,18 @@ interface OlderDays {
 }
 
 /**
- * Listens to the last 7 days. Older days are fetched once, a chunk at a time, and only
- * while some habit's streak is still unbroken at the edge of what is loaded.
+ * Listens to the last 7 days and the days that can be planned. Older days are fetched
+ * once, a chunk at a time, and only while the streak is still unbroken at the edge of
+ * what is loaded. Nothing exists before `joined`, the day the account was made.
  */
-export function useDays(uid: string, today: string, habits: Habit[] | undefined) {
+export function useDays(uid: string, today: string, joined: string) {
   const online = useOnline()
-  const liveFrom = addDays(today, 1 - LIVE_DAYS)
+  const liveFrom = addDays(today, 1 - PAST_DAYS)
+  const liveTo = addDays(today, PLAN_DAYS - 1)
   const live = useSubscription(
     useCallback<Subscribe<Days>>(
-      (onData, onError) => watchDays(uid, liveFrom, today, onData, onError),
-      [uid, liveFrom, today],
+      (onData, onError) => watchDays(uid, liveFrom, liveTo, onData, onError),
+      [uid, liveFrom, liveTo],
     ),
   )
 
@@ -42,22 +44,16 @@ export function useDays(uid: string, today: string, habits: Habit[] | undefined)
     [stored, key, liveFrom],
   )
 
-  const completedByDay = useMemo(
-    () =>
-      new Map(
-        [...older.days, ...(live.data ?? [])].map(([day, data]) => [day, data.completedHabitIds]),
-      ),
+  const counted = useMemo(
+    () => countedDays(new Map([...older.days, ...(live.data ?? [])])),
     [older.days, live.data],
   )
 
   const historyLoading =
     live.data !== undefined &&
     !older.failed &&
-    (habits ?? []).some(
-      (habit) =>
-        toDateKey(habit.createdAtMs) < older.loadedFrom &&
-        needsOlderDays(doneDatesFor(habit.id, completedByDay), today, older.loadedFrom),
-    )
+    joined < older.loadedFrom &&
+    needsOlderDays(counted, today, older.loadedFrom)
 
   useEffect(() => {
     if (!historyLoading) return
@@ -85,5 +81,5 @@ export function useDays(uid: string, today: string, habits: Habit[] | undefined)
     if (online) setStored((s) => (s && (s.fromCache || s.failed) ? null : s))
   }, [online])
 
-  return { ...live, completedByDay, historyLoading }
+  return { ...live, counted, historyLoading }
 }

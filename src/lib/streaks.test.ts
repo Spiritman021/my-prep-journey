@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lastDays } from './dates'
-import { currentStreak, doneDatesFor, longestStreak, needsOlderDays } from './streaks'
+import { countedDays, currentStreak, longestStreak, needsOlderDays } from './streaks'
 
 const TODAY = '2026-03-10'
 
@@ -9,11 +9,11 @@ describe('currentStreak', () => {
     expect(currentStreak(new Set(), TODAY)).toBe(0)
   })
 
-  it('does not break while today is still unticked', () => {
+  it('does not break while today is not at 60% yet', () => {
     expect(currentStreak(new Set(['2026-03-08', '2026-03-09']), TODAY)).toBe(2)
   })
 
-  it('grows when today is ticked', () => {
+  it('grows when today reaches 60%', () => {
     expect(currentStreak(new Set(['2026-03-08', '2026-03-09', TODAY]), TODAY)).toBe(3)
   })
 
@@ -41,13 +41,31 @@ describe('longestStreak', () => {
   })
 })
 
-describe('doneDatesFor', () => {
-  it('picks only the days for that habit', () => {
+describe('countedDays', () => {
+  it('keeps only days that reached 60%', () => {
+    const plan = ['a', 'b', 'c'].map((id) => ({
+      id,
+      text: id,
+      subject: 'Quant' as const,
+      minutes: 25,
+      time: '',
+    }))
     const days = new Map([
-      ['2026-03-09', ['a', 'b']],
-      ['2026-03-10', ['b']],
+      ['2026-03-07', { plan: [], doneTaskIds: [] }],
+      ['2026-03-08', { plan, doneTaskIds: ['a'] }],
+      ['2026-03-09', { plan, doneTaskIds: ['a', 'b'] }],
     ])
-    expect(doneDatesFor('a', days)).toEqual(new Set(['2026-03-09']))
+    expect(countedDays(days)).toEqual(new Set(['2026-03-09']))
+  })
+
+  it('a day without a timetable breaks the streak', () => {
+    const plan = [{ id: 'a', text: 'a', subject: 'Quant' as const, minutes: 25, time: '' }]
+    const done = { plan, doneTaskIds: ['a'] }
+    const days = new Map([
+      ['2026-03-07', done],
+      ['2026-03-09', done],
+    ])
+    expect(currentStreak(countedDays(days), TODAY)).toBe(1)
   })
 })
 
@@ -57,7 +75,7 @@ describe('needsOlderDays', () => {
 
   it('asks for more only when the streak fills the loaded window', () => {
     expect(needsOlderDays(new Set(window), TODAY, from)).toBe(true)
-    expect(needsOlderDays(new Set(window.slice(0, 6)), TODAY, from)).toBe(true) // today unticked
+    expect(needsOlderDays(new Set(window.slice(0, 6)), TODAY, from)).toBe(true) // today not reached
     expect(needsOlderDays(new Set(window.slice(1)), TODAY, from)).toBe(false)
     expect(needsOlderDays(new Set([from]), TODAY, from)).toBe(false) // already broken
     expect(needsOlderDays(new Set(), TODAY, from)).toBe(false)

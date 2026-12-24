@@ -1,11 +1,10 @@
 import { useCallback, useState } from 'react'
 import { watchMinutesOn } from '../data/sessions'
-import { useFocusTimer } from '../hooks/useFocusTimer'
+import type { FocusTimerControls } from '../hooks/useFocusTimer'
 import { useSubscription, type Subscribe } from '../hooks/useSubscription'
 import { dataErrorMessage } from '../lib/errors'
 import { MAX_BREAK_MINUTES, MAX_FOCUS_MINUTES, formatClock, formatMinutes } from '../lib/timer'
 import { SUBJECTS, type Subject } from '../types'
-import { useNotify } from './Notifications'
 import { Button, Card, ErrorNotice, Field, Loading } from './ui'
 
 const MODES = {
@@ -21,19 +20,17 @@ function parseMinutes(text: string, min: number, max: number): number | null {
   return text.trim() !== '' && Number.isInteger(value) && value >= min && value <= max ? value : null
 }
 
-interface FocusTimerProps {
+interface TodayTotalProps {
   uid: string
   today: string
   goalMinutes: number
 }
 
-export function FocusTimer({ uid, today, goalMinutes }: FocusTimerProps) {
-  const { showError } = useNotify()
-  const onSaveFailed = useCallback(
-    () => showError('Your focus session could not be saved.'),
-    [showError],
-  )
-  const timer = useFocusTimer(uid, onSaveFailed)
+interface FocusTimerProps extends TodayTotalProps {
+  timer: FocusTimerControls
+}
+
+export function FocusTimer({ uid, today, goalMinutes, timer }: FocusTimerProps) {
   const [mode, setMode] = useState<Mode>('25/5')
   const [subject, setSubject] = useState<Subject>('Quant')
   const [customFocus, setCustomFocus] = useState('40')
@@ -48,6 +45,10 @@ export function FocusTimer({ uid, today, goalMinutes }: FocusTimerProps) {
     <Card title="Focus timer">
       {state.status === 'idle' ? (
         <div className="space-y-4">
+          <p className="text-muted">
+            Start a task from your timetable, or run a free session here. Free sessions add study time
+            but do not complete a task.
+          </p>
           <Choices label="Length" options={Object.keys(MODES) as Mode[]} value={mode} onChange={setMode} />
           {mode === 'Custom' && (
             <div className="grid grid-cols-2 gap-3">
@@ -74,8 +75,8 @@ export function FocusTimer({ uid, today, goalMinutes }: FocusTimerProps) {
           <Choices label="Subject" options={SUBJECTS} value={subject} onChange={setSubject} />
         </div>
       ) : (
-        <p className="text-center text-lg font-medium">
-          {state.phase === 'focus' ? state.subject : 'Break'}
+        <p className="text-center text-lg font-medium break-words">
+          {state.phase === 'focus' ? (state.task?.text ?? state.subject) : 'Break'}
           {state.status === 'paused' && <span className="text-muted"> (paused)</span>}
         </p>
       )}
@@ -92,7 +93,7 @@ export function FocusTimer({ uid, today, goalMinutes }: FocusTimerProps) {
             disabled={focusMinutes === null || breakMinutes === null}
             onClick={() => {
               if (focusMinutes !== null && breakMinutes !== null) {
-                timer.start({ subject, focusMinutes, breakMinutes })
+                timer.start({ subject, focusMinutes, breakMinutes, task: null })
               }
             }}
           >
@@ -161,7 +162,7 @@ function Choices<T extends string>({ label, options, value, onChange }: ChoicesP
   )
 }
 
-function TodayTotal({ uid, today, goalMinutes }: FocusTimerProps) {
+function TodayTotal({ uid, today, goalMinutes }: TodayTotalProps) {
   const minutes = useSubscription(
     useCallback<Subscribe<number>>(
       (onData, onError) => watchMinutesOn(uid, today, onData, onError),

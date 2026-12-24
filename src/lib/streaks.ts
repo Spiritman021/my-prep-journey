@@ -1,6 +1,8 @@
+import type { DayDoc } from '../types'
 import { addDays } from './dates'
+import { dayProgress } from './plan'
 
-/** Date keys on which a habit was completed. */
+/** Date keys that count towards the streak: at least 60% of the timetable was done. */
 export type DoneDates = ReadonlySet<string>
 
 /** Length of the unbroken run that ends on `end`, inclusive. */
@@ -11,7 +13,7 @@ function runEndingOn(done: DoneDates, end: string): number {
 }
 
 /**
- * Current streak. If today is not ticked yet, the streak is still the run up to
+ * Current streak. If today has not reached 60% yet, the streak is still the run up to
  * yesterday: a missed day only counts once that day is over.
  */
 export function currentStreak(done: DoneDates, today: string): number {
@@ -27,13 +29,8 @@ export function longestStreak(done: DoneDates): number {
   return best
 }
 
-export function doneDatesFor(
-  habitId: string,
-  completedByDay: ReadonlyMap<string, readonly string[]>,
-): Set<string> {
-  const done = new Set<string>()
-  for (const [day, habitIds] of completedByDay) if (habitIds.includes(habitId)) done.add(day)
-  return done
+export function countedDays(days: ReadonlyMap<string, DayDoc>): Set<string> {
+  return new Set([...days].filter(([, day]) => dayProgress(day).counts).map(([key]) => key))
 }
 
 /**

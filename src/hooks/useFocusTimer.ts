@@ -67,8 +67,12 @@ export function useFocusTimer(uid: string, onSaveFailed: () => void) {
     change(result.state)
     void playChime(`${before.sessionId}:${result.finished}`)
     if (result.completed) {
-      const { subject, minutes } = result.completed
-      setMessage(`Well done! ${formatMinutes(minutes)} of ${subject} added.`)
+      const { subject, minutes, task } = result.completed
+      setMessage(
+        task
+          ? `Well done! “${task.text}” is done.`
+          : `Well done! ${formatMinutes(minutes)} of ${subject} added.`,
+      )
       saveFinishedSessions()
     } else {
       setMessage('Break over. Ready for the next session?')
@@ -132,3 +136,5 @@ export function useFocusTimer(uid: string, onSaveFailed: () => void) {
     },
   }
 }
+
+export type FocusTimerControls = ReturnType<typeof useFocusTimer>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { isValidDateKey } from '../lib/dates'
-import { cleanText } from '../lib/tasks'
+import { cleanText } from '../lib/plan'
 import type { ExamDetails } from '../types'
 import { Button, ErrorNotice, Field } from './ui'
 

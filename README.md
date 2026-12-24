@@ -1,7 +1,7 @@
 # My Prep Journey
 
 A simple daily dashboard for students preparing for IBPS, SBI and RBI exams: exam countdown,
-daily top 3 tasks, focus timer and habit streaks. Built with React, Vite, TypeScript, Tailwind CSS
+a timetable for upcoming days with a timer for each task, and a day streak. Built with React, Vite, TypeScript, Tailwind CSS
 and Firebase. It runs on Firebase's free Spark plan.
 
 ## What you need
@@ -113,7 +113,7 @@ This builds the site and prints its address. Run it again whenever you change th
 
 ## Tests
 
-Date, streak, carry-over and timer logic:
+Date, timetable, streak, carry-over and timer logic:
 
 ```bash
 npm test
@@ -151,8 +151,10 @@ JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$P
 ## How it works
 
 - **Dates** always use India time (Asia/Kolkata), whatever the device is set to.
-- **Streaks** count finished days. Not ticking a habit today does not break its streak until midnight.
-- **Focus sessions** count on the day they finish. Pausing keeps the remaining time; Reset discards the session.
+- **Timetable**: plan today and the next 13 days, up to 12 tasks a day. Each task has its own timer length.
+- **A task is done** only when its timer runs to the end. It counts for the day it was planned on, and only today's tasks can be started.
+- **Day streak**: a day counts when at least 60% of its tasks are done. A day with no timetable breaks the streak. Today never breaks it before midnight.
+- **Focus sessions** count on the day they finish. Pausing keeps the remaining time; Reset discards the session. Free sessions add study time but do not complete a task.
 - **The timer** is stored in the browser as timestamps, so it stays right after a refresh. It is not shared between devices.
 - **Offline**, a page that is already open keeps working and syncs later. Opening the site needs a connection.
 - **Firestore indexes**: every query uses Firestore's automatic indexes, so `firestore.indexes.json` is empty.
