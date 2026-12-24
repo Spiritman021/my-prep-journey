@@ -38,6 +38,8 @@ const iconPaths = {
   moon: 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z',
   install: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
   person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-6 8-6s8 2 8 6',
+  back: 'M15 5l-7 7 7 7',
+  backspace: 'M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 }
@@ -145,6 +147,53 @@ export function Tick({ checked, label, disabled, onChange }: TickProps) {
         {checked && <Icon name="check" className="size-4" />}
       </span>
     </span>
+  )
+}
+
+interface ChoiceProps<T extends string | number> {
+  label: string
+  options: readonly { value: T; label: string }[]
+  selected: readonly T[]
+  /** Picks one instead of any number. */
+  single?: boolean
+  onChange: (selected: T[]) => void
+}
+
+/** A row of buttons to pick one or more from. */
+export function Choice<T extends string | number>({ label, options, selected, single, onChange }: ChoiceProps<T>) {
+  const id = useId()
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id} className="mb-2 font-medium">
+        {label}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const on = selected.includes(option.value)
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                onChange(
+                  single
+                    ? [option.value]
+                    : on
+                      ? selected.filter((value) => value !== option.value)
+                      : [...selected, option.value],
+                )
+              }
+              className={`min-h-11 min-w-11 rounded-xl border px-3 font-medium transition ${
+                on ? 'border-accent bg-accent text-on-accent' : 'border-control bg-card hover:bg-well'
+              }`}
+            >
+              {option.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

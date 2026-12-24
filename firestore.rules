@@ -207,6 +207,43 @@ service cloud.firestore {
         && data.status in ['new', 'learning', 'revised'];
     }
 
+    // ---- users/{uid}/rounds/{roundId} ----
+
+    function isValidScore(data) {
+      return data.ms is int
+        && data.ms >= 1
+        && data.ms <= 86400000
+        && data.total is int
+        && data.total >= 1
+        && data.total <= 500
+        && data.correct is int
+        && data.correct >= 0
+        && data.correct <= data.total;
+    }
+
+    function isValidRound(data) {
+      return data.keys().hasOnly(['key', 'date', 'at', 'ms', 'total', 'correct'])
+        && isId(data.key)
+        && isDateKey(data.date)
+        && data.at is int
+        && data.at > 0
+        && isValidScore(data);
+    }
+
+    // ---- users/{uid}/workouts/{YYYY-MM-DD} ----
+
+    function isValidWorkout(data) {
+      return data.keys().hasOnly(['ms', 'total', 'correct', 'points'])
+        && isValidScore(data)
+        && data.points is map
+        && data.points.size() >= 1
+        && data.points.keys().hasOnly(['add', 'sub', 'mul', 'div', 'sqrt', 'cbrt', 'pow',
+                                       'toPercent', 'toFraction', 'percentOf'])
+        // Four points for each of the 7 levels.
+        && data.points.values().toSet().hasOnly([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+             17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+    }
+
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid)
@@ -262,6 +299,24 @@ service cloud.firestore {
         allow create, update: if isOwner(uid)
           && isId(repeatId)
           && isValidRepeat(request.resource.data);
+      }
+
+      match /rounds/{roundId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && isId(roundId)
+          && isValidRound(request.resource.data);
+        // A finished round never changes, as with sessions below.
+        allow update: if isOwner(uid)
+          && request.resource.data == resource.data;
+      }
+
+      match /workouts/{day} {
+        allow read, delete: if isOwner(uid);
+        // Two offline devices can both finish the same day. The later one is kept.
+        allow create, update: if isOwner(uid)
+          && isDateKey(day)
+          && isValidWorkout(request.resource.data);
       }
 
       match /topics/{topicId} {

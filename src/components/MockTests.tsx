@@ -20,11 +20,33 @@ import {
 import { cleanText, newTaskId } from '../lib/plan'
 import { SUBJECTS, type MockTest, type Subject } from '../types'
 import { useNotify } from './Notifications'
-import { ScoreTrend } from './ScoreTrend'
+import { TrendChart } from './TrendChart'
 import { Bar, Button, Card, DeleteButton, ErrorNotice, Field, IconButton, Loading } from './ui'
 
 const TREND_MOCKS = 10
 const SHORT_LIST = 5
+const shortDate = (key: string) => formatDateKey(key, { day: 'numeric', month: 'short' })
+
+/** Score of each test as a percentage. The list below it has every number. */
+function ScoreTrend({ mocks }: { mocks: readonly MockTest[] }) {
+  const points = mocks.map((mock) => ({
+    id: mock.id,
+    value: scorePercent(mock),
+    name: `${mock.name}, ${shortDate(mock.date)}`,
+    text: `${scorePercent(mock)}%`,
+    date: shortDate(mock.date),
+  }))
+  const [first, last] = [points[0], points[points.length - 1]]
+  return (
+    <TrendChart
+      title="Score trend"
+      points={points}
+      top={100}
+      unit="%"
+      description={`Scores from ${points.length} mock tests, from ${first?.text} on ${first?.date} to ${last?.text} on ${last?.date}`}
+    />
+  )
+}
 
 export function MockTests({ uid, today }: { uid: string; today: string }) {
   const { watchSave } = useNotify()

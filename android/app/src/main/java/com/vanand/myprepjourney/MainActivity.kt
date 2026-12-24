@@ -14,6 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
@@ -35,6 +36,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var problem: View
     private var failed = false
+
+    /** Closes a full-screen part of the page. Off when there is none, so back leaves the app. */
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = web.goBack()
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +68,7 @@ class MainActivity : ComponentActivity() {
             web.reload()
         }
         RefreshWorker.refreshRegularly(this)
+        onBackPressedDispatcher.addCallback(this, back)
 
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             showProblem(R.string.old_webview)
@@ -135,6 +142,10 @@ class MainActivity : ComponentActivity() {
             if (!request.isForMainFrame) return
             failed = true
             showProblem(R.string.no_connection)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            back.isEnabled = view.canGoBack()
         }
 
         override fun onPageFinished(view: WebView, url: String) {

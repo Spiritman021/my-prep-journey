@@ -18,6 +18,7 @@ import { MiniGoals } from './MiniGoals'
 import { Mistakes } from './Mistakes'
 import { MockTests } from './MockTests'
 import { useNotify } from './Notifications'
+import { Practice } from './Practice'
 import { Syllabus } from './Syllabus'
 import { Tabs, type Tab } from './Tabs'
 import { Timetable, type TaskDraft } from './Timetable'
@@ -93,6 +94,8 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
               <WeeklyReport uid={uid} today={today} />
               <MockTests uid={uid} today={today} />
             </>
+          ) : tab === 'Practice' ? (
+            <Practice uid={uid} today={today} />
           ) : (
             <>
               <Mistakes uid={uid} today={today} />

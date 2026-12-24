@@ -78,6 +78,16 @@ const session = (overrides = {}) => ({
   endedAt: Timestamp.fromMillis(1_773_118_500_000),
   ...overrides,
 })
+const round = (overrides = {}) => ({
+  key: 'ops-0-3-q10',
+  date: DAY,
+  at: 1_773_118_500_000,
+  ms: 26_120,
+  total: 10,
+  correct: 9,
+  ...overrides,
+})
+const workout = (overrides = {}) => ({ ms: 90_000, total: 12, correct: 11, points: { add: 6, percentOf: 28 }, ...overrides })
 const task = (overrides = {}) => ({ text: 'DI sets', subject: 'Quant', minutes: 25, time: '', ...overrides })
 const planOf = (count: number) =>
   Object.fromEntries(Array.from({ length: count }, (_, i) => [`t${i}`, task({ time: '06:30' })]))
@@ -91,8 +101,10 @@ const documentsOf = (uid: string) => [
   { path: `users/${uid}/mistakes/w1`, data: mistake() },
   { path: `users/${uid}/mocks/m1`, data: mock() },
   { path: `users/${uid}/repeats/r1`, data: { ...task(), filledTo: DAY } },
+  { path: `users/${uid}/rounds/p1`, data: round() },
   { path: `users/${uid}/sessions/s1`, data: session() },
   { path: `users/${uid}/topics/quant_percentage`, data: topic() },
+  { path: `users/${uid}/workouts/${DAY}`, data: workout() },
 ]
 
 beforeAll(async () => {
@@ -138,7 +150,7 @@ describe('isolation between users', () => {
   })
 
   it('user A cannot list user B, or everyone', async () => {
-    for (const name of ['days', 'goals', 'habits', 'mistakes', 'mocks', 'repeats', 'sessions', 'topics']) {
+    for (const name of ['days', 'goals', 'habits', 'mistakes', 'mocks', 'repeats', 'rounds', 'sessions', 'topics', 'workouts']) {
       await assertFails(getDocs(collection(asA, `users/${B}/${name}`)))
       await assertFails(getDocs(collectionGroup(asA, name)))
     }
@@ -244,6 +256,59 @@ describe('topic validation', () => {
     ]) {
       await assertFails(setDoc(ref, topic(bad)))
     }
+  })
+})
+
+describe('practice validation', () => {
+  it('accepts only sensible rounds, which then never change', async () => {
+    const ref = doc(asA, `users/${A}/rounds/p1`)
+    for (const bad of [
+      { key: '' },
+      { key: 'a b' },
+      { key: 'x'.repeat(65) },
+      { date: 'today' },
+      { at: 0 },
+      { at: 'now' },
+      { ms: 0 },
+      { ms: 1.5 },
+      { ms: 86_400_001 },
+      { total: 0, correct: 0 },
+      { total: 501 },
+      { correct: 11 },
+      { correct: -1 },
+      { extra: true },
+    ]) {
+      await assertFails(setDoc(ref, round(bad)))
+    }
+    const { at: _at, ...withoutAt } = round()
+    await assertFails(setDoc(ref, withoutAt))
+    await assertSucceeds(setDoc(ref, round()))
+    await assertSucceeds(setDoc(ref, round()))
+    await assertFails(setDoc(ref, round({ ms: 1 })))
+    await assertSucceeds(
+      getDocs(query(collection(asA, `users/${A}/rounds`), where('key', '==', 'ops-0-3-q10'))),
+    )
+  })
+
+  it('accepts only sensible workouts, one for each day', async () => {
+    const ref = doc(asA, `users/${A}/workouts/${DAY}`)
+    for (const bad of [
+      { points: {} },
+      { points: [4] },
+      { points: { add: 3 } },
+      { points: { add: 29 } },
+      { points: { add: '4' } },
+      { points: { other: 4 } },
+      { correct: 13 },
+      { extra: true },
+    ]) {
+      await assertFails(setDoc(ref, workout(bad)))
+    }
+    await assertFails(setDoc(doc(asA, `users/${A}/workouts/today`), workout()))
+    const ops = ['add', 'sub', 'mul', 'div', 'sqrt', 'cbrt', 'pow', 'toPercent', 'toFraction', 'percentOf']
+    const points = Object.fromEntries(ops.map((op, i) => [op, 4 + i]))
+    await assertSucceeds(setDoc(ref, workout({ points })))
+    await assertSucceeds(setDoc(ref, workout({ correct: 12 })))
   })
 })
 

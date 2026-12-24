@@ -2,7 +2,7 @@
 
 A simple daily dashboard for students preparing for IBPS, SBI and RBI exams: exam countdown,
 mini goals, a timetable with a timer for each task, a day streak, mock test scores, a weekly report,
-a mistake notebook and a syllabus checklist. Built with React, Vite, TypeScript, Tailwind CSS and Firebase. It runs on Firebase's free Spark plan.
+a mistake notebook, a syllabus checklist and timed maths practice. Built with React, Vite, TypeScript, Tailwind CSS and Firebase. It runs on Firebase's free Spark plan.
 
 ## What you need
 
@@ -137,6 +137,16 @@ Then run the tests with it:
 ```bash
 JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$PATH" npm run test:rules
 ```
+
+## Maths practice
+
+The **Practice** tab has a daily workout of 12 questions, timed rounds for 10 skills at 7 levels,
+and multiplication tables from 1 to 50. An answer is checked once it has as many characters as the
+right one. Only the first try counts as right.
+
+Finished rounds are saved to `users/{uid}/rounds` and daily workouts to `users/{uid}/workouts`.
+Both are kept on the device first, so they work offline and sync later. A round that is left
+before the end is not saved. Questions and levels are set in `src/lib/practice.ts`.
 
 ## Android app
 

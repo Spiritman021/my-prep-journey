@@ -1,23 +1,35 @@
 import { useState } from 'react'
-import { formatDateKey } from '../lib/dates'
-import { scorePercent } from '../lib/mocks'
-import type { MockTest } from '../types'
 
-const shortDate = (key: string) => formatDateKey(key, { day: 'numeric', month: 'short' })
+export interface TrendPoint {
+  id: string
+  value: number
+  /** Shown above the chart while this point is picked. */
+  name: string
+  /** The value as text. */
+  text: string
+  /** Shown under the chart for the first and last point. */
+  date: string
+}
 
-/** Score of each test as a percentage, oldest on the left. The list below has every number. */
-export function ScoreTrend({ mocks }: { mocks: readonly MockTest[] }) {
+interface TrendChartProps {
+  title: string
+  /** Oldest first. */
+  points: readonly TrendPoint[]
+  /** The value at the top of the chart. The bottom is zero. */
+  top: number
+  unit?: string
+  /** What the chart shows, for screen readers. */
+  description: string
+}
+
+export function TrendChart({ title, points: values, top, unit = '', description }: TrendChartProps) {
   const [active, setActive] = useState<number | null>(null)
-  const points = mocks.map((mock, i) => {
-    const percent = scorePercent(mock)
-    return {
-      mock,
-      percent,
-      x: ((i + 0.5) / mocks.length) * 100,
-      // A total below zero is possible with negative marking, but is drawn at zero.
-      y: 100 - Math.min(100, Math.max(0, percent)),
-    }
-  })
+  const points = values.map((point, i) => ({
+    ...point,
+    x: ((i + 0.5) / values.length) * 100,
+    // A mock total below zero is possible with negative marking, but is drawn at zero.
+    y: 100 - Math.min(100, Math.max(0, (point.value / top) * 100)),
+  }))
   const first = points[0]
   const last = points[points.length - 1]
   if (!first || !last) return null
@@ -26,21 +38,20 @@ export function ScoreTrend({ mocks }: { mocks: readonly MockTest[] }) {
   return (
     <figure>
       <figcaption className="flex flex-wrap justify-between gap-x-3">
-        <span className="font-medium">Score trend</span>
+        <span className="font-medium">{title}</span>
         <span className="text-sm text-muted">
-          {shown.mock.name}, {shortDate(shown.mock.date)}:{' '}
-          <strong className="text-ink tabular-nums">{shown.percent}%</strong>
+          {shown.name}: <strong className="text-ink tabular-nums">{shown.text}</strong>
         </span>
       </figcaption>
       <div className="mt-3 flex gap-2">
         <div aria-hidden="true" className="flex h-40 flex-col justify-between text-right text-xs text-muted tabular-nums">
-          <span className="-translate-y-1/2">100%</span>
-          <span>50%</span>
-          <span className="translate-y-1/2">0%</span>
+          <span className="-translate-y-1/2">{`${top}${unit}`}</span>
+          <span>{`${top / 2}${unit}`}</span>
+          <span className="translate-y-1/2">{`0${unit}`}</span>
         </div>
         <div
           role="img"
-          aria-label={`Scores from ${mocks.length} mock tests, from ${first.percent}% on ${shortDate(first.mock.date)} to ${last.percent}% on ${shortDate(last.mock.date)}`}
+          aria-label={description}
           className="relative h-40 min-w-0 flex-1"
           onPointerLeave={() => setActive(null)}
         >
@@ -59,7 +70,7 @@ export function ScoreTrend({ mocks }: { mocks: readonly MockTest[] }) {
           </svg>
           {points.map((p, i) => (
             <div
-              key={p.mock.id}
+              key={p.id}
               onPointerEnter={() => setActive(i)}
               onPointerDown={() => setActive(i)}
               className="absolute inset-y-0"
@@ -75,8 +86,8 @@ export function ScoreTrend({ mocks }: { mocks: readonly MockTest[] }) {
         </div>
       </div>
       <div aria-hidden="true" className="mt-3 flex justify-between pl-10 text-xs text-muted">
-        <span>{shortDate(first.mock.date)}</span>
-        <span>{shortDate(last.mock.date)}</span>
+        <span>{first.date}</span>
+        <span>{last.date}</span>
       </div>
     </figure>
   )
