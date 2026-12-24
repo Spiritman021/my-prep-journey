@@ -8,6 +8,7 @@ import {
 import {
   FieldPath,
   Timestamp,
+  arrayRemove,
   arrayUnion,
   collection,
   collectionGroup,
@@ -101,6 +102,7 @@ const documentsOf = (uid: string) => [
   { path: `users/${uid}/mistakes/w1`, data: mistake() },
   { path: `users/${uid}/mocks/m1`, data: mock() },
   { path: `users/${uid}/repeats/r1`, data: { ...task(), filledTo: DAY } },
+  { path: `users/${uid}/classes/saarthi-alpha-2026`, data: { done: ['Class 1: RBI'], ignoredTaskIds: ['t1'] } },
   { path: `users/${uid}/rounds/p1`, data: round() },
   { path: `users/${uid}/sessions/s1`, data: session() },
   { path: `users/${uid}/topics/quant_percentage`, data: topic() },
@@ -150,7 +152,7 @@ describe('isolation between users', () => {
   })
 
   it('user A cannot list user B, or everyone', async () => {
-    for (const name of ['days', 'goals', 'habits', 'mistakes', 'mocks', 'repeats', 'rounds', 'sessions', 'topics', 'workouts']) {
+    for (const name of ['classes', 'days', 'goals', 'habits', 'mistakes', 'mocks', 'repeats', 'rounds', 'sessions', 'topics', 'workouts']) {
       await assertFails(getDocs(collection(asA, `users/${B}/${name}`)))
       await assertFails(getDocs(collectionGroup(asA, name)))
     }
@@ -309,6 +311,27 @@ describe('practice validation', () => {
     const points = Object.fromEntries(ops.map((op, i) => [op, 4 + i]))
     await assertSucceeds(setDoc(ref, workout({ points })))
     await assertSucceeds(setDoc(ref, workout({ correct: 12 })))
+  })
+})
+
+describe('class mark validation', () => {
+  it('accepts ticks and undos, and rejects anything else', async () => {
+    const ref = doc(asA, `users/${A}/classes/saarthi-alpha-2026`)
+    const names = (count: number, length = 10) =>
+      Array.from({ length: count }, (_, i) => String(i).padEnd(length, 'x'))
+    await assertSucceeds(setDoc(ref, { done: arrayUnion('NPA (₹), 1') }, { merge: true }))
+    await assertSucceeds(
+      setDoc(ref, { done: arrayRemove('NPA (₹), 1'), ignoredTaskIds: arrayUnion('t1') }, { merge: true }),
+    )
+    await assertSucceeds(setDoc(ref, { done: arrayRemove('x'), ignoredTaskIds: arrayUnion() }, { merge: true }))
+    await assertSucceeds(setDoc(ref, { done: names(300, 200) }))
+    await assertFails(setDoc(ref, { done: names(301) }))
+    await assertFails(setDoc(ref, { done: names(10, 7000) }))
+    await assertFails(setDoc(ref, { done: 'Class 1' }))
+    await assertFails(setDoc(ref, { done: ['a', 'a'] }))
+    await assertFails(setDoc(ref, { done: [], ignoredTaskIds: ['not an id'] }))
+    await assertFails(setDoc(ref, { done: [], other: 1 }))
+    await assertFails(setDoc(doc(asA, `users/${A}/classes/bad id`), { done: [] }))
   })
 })
 

@@ -97,6 +97,14 @@ export interface Course {
   classes: string[]
 }
 
+/** What one user ticked or undid in a class list. */
+export interface ClassMarks {
+  /** Names of the classes ticked in the list. */
+  done: string[]
+  /** Finished tasks from earlier days that no longer count, because the class was undone. */
+  ignoredTaskIds: string[]
+}
+
 export interface MockTest {
   id: string
   name: string

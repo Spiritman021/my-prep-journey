@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react'
 import { watchGoals } from '../data/goals'
-import { changePlanTask, savePlanOrder } from '../data/plan'
+import { markClassDone, unmarkClass } from '../data/classMarks'
+import { changePlanTask, savePlanOrder, setTaskDone } from '../data/plan'
+import { useClassProgress } from '../hooks/useClassProgress'
 import { useDays } from '../hooks/useDays'
-import { useDoneLessons } from '../hooks/useDoneLessons'
 import { useFocusTimer } from '../hooks/useFocusTimer'
 import { useRepeats } from '../hooks/useRepeats'
 import { useSubscription, type Subscribe } from '../hooks/useSubscription'
 import { useToday } from '../hooks/useToday'
+import { type Completion } from '../lib/classes'
 import { toDateKey } from '../lib/dates'
 import { MAX_TASKS_PER_GOAL, goalOfTask, goalProgress } from '../lib/goals'
 import { MAX_PLAN_TASKS, reorder } from '../lib/plan'
@@ -31,7 +33,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
   const today = useToday()
   const joined = toDateKey(profile.createdAt.toMillis())
   const days = useDays(uid, today, joined)
-  const doneLessons = useDoneLessons(uid, joined, days.liveFrom, days.data)
+  const classProgress = useClassProgress(uid, joined, days.liveFrom, days.data)
   const onSaveFailed = useCallback(
     () => showError('Your focus session could not be saved.'),
     [showError],
@@ -65,6 +67,17 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
     }
     setSelected(day)
     setDraft({ key: Date.now(), goal: null, lesson })
+  }
+
+  /** Today's task goes back to not done as well. Earlier days keep their timetable and streak. */
+  const undoClass = (courseId: string, title: string, completions: readonly Completion[]) => {
+    const earlier = completions.filter(({ day }) => day < today).map(({ taskId }) => taskId)
+    watchSave(unmarkClass(uid, courseId, title, earlier))
+    for (const { day, taskId } of completions) {
+      if (day < today) continue
+      const goalId = goalOfTask(goals.data ?? [], taskId)?.id ?? null
+      watchSave(setTaskDone(uid, taskId, { day, goalId }, false))
+    }
   }
 
   const moveTask = (task: PlanTask, from: string, to: string) => {
@@ -136,7 +149,12 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
         </div>
         {/* Next to the timetable on a wide screen, and just above it on a phone. */}
         <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">
-          <ClassList done={doneLessons} onPlan={(lesson) => planLesson(lesson, date)} />
+          <ClassList
+            progress={classProgress}
+            onPlan={(lesson) => planLesson(lesson, date)}
+            onDone={(courseId, title) => watchSave(markClassDone(uid, courseId, title))}
+            onUndo={undoClass}
+          />
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-3">
           <Timetable

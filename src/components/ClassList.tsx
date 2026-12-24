@@ -1,29 +1,33 @@
 import { useDraggable } from '@dnd-kit/core'
 import { useState } from 'react'
 import { watchCourses } from '../data/courses'
-import type { useDoneLessons } from '../hooks/useDoneLessons'
+import type { useClassProgress } from '../hooks/useClassProgress'
 import { useSubscription } from '../hooks/useSubscription'
-import { lessonKey } from '../lib/classes'
+import { isClassDone, lessonKey, type Completion } from '../lib/classes'
 import { dataErrorMessage } from '../lib/errors'
 import type { Course, Lesson } from '../types'
 import { DragHandle, rowListeners, type DragItem } from './dragAndDrop'
-import { Button, Card, Choice, ErrorNotice, Icon, Loading } from './ui'
+import { Button, Card, Choice, ErrorNotice, Icon, IconButton, Loading } from './ui'
 
 interface ClassListProps {
-  done: ReturnType<typeof useDoneLessons>
+  progress: ReturnType<typeof useClassProgress>
   onPlan: (lesson: Lesson) => void
+  onDone: (courseId: string, title: string) => void
+  onUndo: (courseId: string, title: string, completions: readonly Completion[]) => void
 }
 
 /**
  * Classes to drag into the timetable, first class at the top. One list shows at a time, so the
  * days stay close enough to drag to.
  */
-export function ClassList({ done, onPlan }: ClassListProps) {
+export function ClassList({ progress, onPlan, onDone, onUndo }: ClassListProps) {
   const courses = useSubscription<Course[]>(watchCourses)
   const [chosen, setChosen] = useState<string | null>(null)
   const course = courses.data?.find(({ id }) => id === chosen) ?? courses.data?.[0]
+  const completionsOf = (title: string) =>
+    (course && progress.completions.get(lessonKey({ title, subject: course.subject }))) ?? []
   const isDone = (title: string) =>
-    course !== undefined && done.keys.has(lessonKey({ title, subject: course.subject }))
+    course !== undefined && isClassDone(title, completionsOf(title), progress.marks?.get(course.id))
   if (courses.data?.length === 0) return null
   return (
     <Card title="Classes">
@@ -52,8 +56,8 @@ export function ClassList({ done, onPlan }: ClassListProps) {
                 {course.classes.filter(isDone).length} of {course.classes.length} done
               </span>
             </h3>
-            {done.error !== undefined && (
-              <ErrorNotice message="Classes you finished earlier could not be loaded." onRetry={done.retry} />
+            {progress.error !== undefined && (
+              <ErrorNotice message="Your finished classes could not be loaded." onRetry={progress.retry} />
             )}
             <ol className="mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-xl border border-line px-3">
               {course.classes.map((title, i) => (
@@ -64,6 +68,8 @@ export function ClassList({ done, onPlan }: ClassListProps) {
                   lesson={{ title, subject: course.subject }}
                   done={isDone(title)}
                   onPlan={onPlan}
+                  onDone={() => onDone(course.id, title)}
+                  onUndo={() => onUndo(course.id, title, completionsOf(title))}
                 />
               ))}
             </ol>
@@ -80,9 +86,11 @@ interface ClassRowProps {
   lesson: Lesson
   done: boolean
   onPlan: (lesson: Lesson) => void
+  onDone: () => void
+  onUndo: () => void
 }
 
-function ClassRow({ id, number, lesson, done, onPlan }: ClassRowProps) {
+function ClassRow({ id, number, lesson, done, onPlan, onDone, onUndo }: ClassRowProps) {
   const item: DragItem = { kind: 'class', label: lesson.title, lesson }
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id, data: item })
   return (
@@ -104,9 +112,17 @@ function ClassRow({ id, number, lesson, done, onPlan }: ClassRowProps) {
           </p>
         )}
       </div>
-      <Button variant="quiet" aria-label={`Plan class: ${lesson.title}`} onClick={() => onPlan(lesson)}>
-        Plan
-      </Button>
+      {/* One above the other on a phone, to leave room for the name. */}
+      <div className="flex shrink-0 flex-col items-center sm:flex-row">
+        <Button variant="quiet" aria-label={`Plan class: ${lesson.title}`} onClick={() => onPlan(lesson)}>
+          Plan
+        </Button>
+        {done ? (
+          <IconButton icon="undo" label={`Mark class as not done: ${lesson.title}`} onClick={onUndo} />
+        ) : (
+          <IconButton icon="check" label={`Mark class done: ${lesson.title}`} onClick={onDone} />
+        )}
+      </div>
     </li>
   )
 }

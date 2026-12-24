@@ -143,7 +143,9 @@ JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$P
 The **Classes** card lists the classes of a batch, for every signed-in user. With more than one
 list, buttons choose which one shows. Drag a class onto a day to plan it.
 Once its task is done on any day, the class is crossed out. They are matched by name and subject,
-so a task whose name was changed does not count. Each list is a file in `data/`, with the first class at the top, saved in Firestore under
+so a task whose name was changed does not count. The tick next to a class marks it done without
+planning it, which adds no study time. The arrow undoes a class: a task done today goes back to not
+done, but earlier days keep their timetable and streak. This is saved in `users/{uid}/classes`. Each list is a file in `data/`, with the first class at the top, saved in Firestore under
 `courses`. Nobody can change it from the app. To add classes or a new batch, edit or add a file,
 then save it with its name:
 
