@@ -41,6 +41,8 @@ jobs:
             echo "::error::Add the two repository secrets first. The README has the steps."
             exit 1
           fi
+          # GitHub's machines make Android look for the key in another folder, so name this one.
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
           mkdir -p ~/.android
           echo "$KEYSTORE" | base64 --decode > ~/.android/debug.keystore
           echo "$GOOGLE_SERVICES" | base64 --decode > android/app/google-services.json
