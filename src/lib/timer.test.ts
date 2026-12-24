@@ -65,7 +65,7 @@ describe('focus timer', () => {
   })
 
   it('keeps the timetable task through pause, refresh and finish', () => {
-    const task = { id: 't1', text: 'DI sets', date: '2026-03-10' }
+    const task = { id: 't1', text: 'DI sets', date: '2026-03-10', goalId: 'g1' }
     const settings = { subject: 'Quant' as const, focusMinutes: 25, breakMinutes: 0, task }
     const paused = pauseTimer(startTimer(settings, 's1', T0), T0 + MIN)
     const resumed = resumeTimer(parseTimer(JSON.stringify(paused)), T0 + 2 * MIN)

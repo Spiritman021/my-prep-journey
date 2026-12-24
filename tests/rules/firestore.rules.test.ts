@@ -6,6 +6,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import {
+  FieldPath,
   Timestamp,
   arrayUnion,
   collection,
@@ -183,7 +184,8 @@ describe('day validation', () => {
   const ref = (day = DAY) => doc(asA, `users/${A}/days/${day}`)
 
   it('accepts a full timetable of 12 and rejects a 13th task', async () => {
-    await assertSucceeds(setDoc(ref(), { plan: planOf(12) }))
+    const ids = Object.keys(planOf(12))
+    await assertSucceeds(setDoc(ref(), { plan: planOf(12), doneTaskIds: ids, order: ids }))
     await assertSucceeds(setDoc(ref(), { plan: { t0: task({ text: 'Edited' }) } }, { merge: true }))
     await assertFails(setDoc(ref(), { plan: { extra: task() } }, { merge: true }))
     await assertFails(setDoc(ref('2026-03-11'), { plan: planOf(13) }))
@@ -239,6 +241,10 @@ describe('day validation', () => {
     await assertFails(
       setDoc(ref(), { doneTaskIds: Array.from({ length: 51 }, (_, i) => `t${i}`) }),
     )
+    await assertFails(setDoc(ref(), { order: ['t0', 't0'] }))
+    await assertFails(
+      setDoc(ref(), { order: Array.from({ length: 13 }, (_, i) => `t${i}`) }),
+    )
     await assertFails(setDoc(ref(), { notes: 'hi' }))
     await assertFails(setDoc(ref('today'), { plan: {} }))
   })
@@ -283,10 +289,34 @@ describe('mini goal validation', () => {
       { date: '' },
       { date: '15/01/2027' },
       { done: 'yes' },
+      { tasks: 'none' },
+      { tasks: { t1: 'done' } },
+      { tasks: { 'bad id': true } },
+      { tasks: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`t${i}`, false])) },
       { extra: 1 },
     ]) {
       await assertFails(setDoc(ref(), goal(bad)))
     }
+  })
+
+  it('tracks up to 100 linked tasks', async () => {
+    const tasks = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`t${i}`, i < 5]))
+    await assertSucceeds(setDoc(ref(), goal({ tasks })))
+    await assertSucceeds(updateDoc(ref(), new FieldPath('tasks', 't9'), true))
+  })
+
+  it('can be linked to a new task and moved between days in one step', async () => {
+    await setDoc(ref(), goal())
+    const day = (key: string) => doc(asA, `users/${A}/days/${key}`)
+    await setDoc(day(DAY), { plan: planOf(11), doneTaskIds: ['t0'], order: ['t1', 't0'] })
+    const add = writeBatch(asA)
+    add.set(day(DAY), { plan: { new: task() } }, { merge: true })
+    add.update(ref(), new FieldPath('tasks', 'new'), false)
+    await assertSucceeds(add.commit())
+    const move = writeBatch(asA)
+    move.set(day(DAY), { plan: { new: deleteField() } }, { merge: true })
+    move.set(day('2026-03-11'), { plan: { new: task() } }, { merge: true })
+    await assertSucceeds(move.commit())
   })
 })
 

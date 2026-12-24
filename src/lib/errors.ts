@@ -41,3 +41,8 @@ export function dataErrorMessage(error: unknown): string {
 export function isPermanentError(error: unknown): boolean {
   return ['permission-denied', 'invalid-argument'].includes(errorCode(error))
 }
+
+/** The document is gone, or the rules turned the write down because of that. */
+export function isMissingOrRefused(error: unknown): boolean {
+  return ['not-found', 'permission-denied'].includes(errorCode(error))
+}

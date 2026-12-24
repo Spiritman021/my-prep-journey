@@ -44,6 +44,8 @@ export interface Goal {
   /** Target date, YYYY-MM-DD. */
   date: string
   done: boolean
+  /** Timetable tasks planned for this goal, and whether each one is done. */
+  tasks: Record<string, boolean>
 }
 
 export interface DayDoc {
@@ -58,6 +60,8 @@ export interface TimerTask {
   text: string
   /** The day the task is planned on, which gets the credit even if it ends after midnight. */
   date: string
+  /** The mini goal this task is part of. */
+  goalId: string | null
 }
 
 /** A finished focus session, as plain data. Written once to users/{uid}/sessions/{id}. */

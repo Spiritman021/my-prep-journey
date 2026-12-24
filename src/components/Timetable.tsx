@@ -1,9 +1,14 @@
-import { useState, type FormEvent } from 'react'
-import { deletePlanTask, savePlanTasks, type Days } from '../data/days'
+import { useDroppable } from '@dnd-kit/core'
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import type { Days } from '../data/days'
+import { addPlanTasks, changePlanTask, deletePlanTask } from '../data/plan'
 import type { FocusTimerControls } from '../hooks/useFocusTimer'
 import type { Subscription } from '../hooks/useSubscription'
 import { addDays, formatDateKey } from '../lib/dates'
 import { dataErrorMessage } from '../lib/errors'
+import { MAX_TASKS_PER_GOAL, goalOfTask, goalProgress } from '../lib/goals'
 import {
   MAX_PLAN_TASKS,
   MAX_TASK_LENGTH,
@@ -17,7 +22,8 @@ import {
 } from '../lib/plan'
 import { dismissCarryOver, isCarryOverDismissed } from '../lib/storage'
 import { MAX_FOCUS_MINUTES, formatClock, formatMinutes } from '../lib/timer'
-import { SUBJECTS, type DayDoc, type PlanTask, type Subject } from '../types'
+import { SUBJECTS, type DayDoc, type Goal, type PlanTask, type Subject } from '../types'
+import { DragHandle, rowListeners, type DragItem, type DropTarget } from './dragAndDrop'
 import { useNotify } from './Notifications'
 import { Button, Card, ErrorNotice, Field, Icon, IconButton, Loading, SelectField } from './ui'
 
@@ -25,19 +31,40 @@ interface TimetableProps {
   uid: string
   today: string
   days: Subscription<Days>
+  goals: Goal[]
   timer: FocusTimerControls
+  /** The day being shown. */
+  date: string
+  onSelectDate: (day: string) => void
+  /** The open "add a task" form, or null when it is closed. */
+  draft: TaskDraft | null
+  onDraftChange: (draft: TaskDraft | null) => void
 }
 
-export function Timetable({ uid, today, days, timer }: TimetableProps) {
+export interface TaskDraft {
+  /** Changes for every new form, so it starts fresh. */
+  key: number
+  goal: Goal | null
+}
+
+export function Timetable({
+  uid,
+  today,
+  days,
+  goals,
+  timer,
+  date,
+  onSelectDate,
+  draft,
+  onDraftChange,
+}: TimetableProps) {
   const { watchSave } = useNotify()
-  const [selected, setSelected] = useState(today)
-  // After midnight the selected day may be in the past, which can no longer be planned.
-  const date = selected < today ? today : selected
 
   const day = days.data?.get(date)
   const plan = day?.plan ?? []
   const yesterday = days.data?.get(addDays(today, -1))
-  const save = (tasks: PlanTask[]) => watchSave(savePlanTasks(uid, date, tasks))
+  const openForm = (goal: Goal | null) => onDraftChange({ key: (draft?.key ?? 0) + 1, goal })
+  const isFull = (day: string) => (days.data?.get(day)?.plan.length ?? 0) >= MAX_PLAN_TASKS
 
   return (
     <Card title="Timetable">
@@ -47,7 +74,7 @@ export function Timetable({ uid, today, days, timer }: TimetableProps) {
         <ErrorNotice message={dataErrorMessage(days.error)} onRetry={days.retry} />
       ) : (
         <>
-          <DayPicker today={today} selected={date} days={days.data} onSelect={setSelected} />
+          <DayPicker today={today} selected={date} days={days.data} onSelect={onSelectDate} />
           <h3 className="mt-5 font-semibold">
             {date === today ? 'Today, ' : ''}
             {formatDateKey(date, { weekday: 'long', day: 'numeric', month: 'long' })}
@@ -60,32 +87,76 @@ export function Timetable({ uid, today, days, timer }: TimetableProps) {
               today={today}
               candidates={carryOverCandidates(yesterday, plan)}
               freeSlots={MAX_PLAN_TASKS - plan.length}
-              onCarry={(onlyId) => save(tasksToCarry(yesterday, plan, onlyId))}
+              onCarry={(onlyId) =>
+                watchSave(addPlanTasks(uid, date, tasksToCarry(yesterday, plan, onlyId)))
+              }
             />
           )}
-          {plan.length === 0 && (
-            <p className="mt-2 text-muted">
-              Nothing planned yet. Add tasks and set a timer for each one.
-            </p>
-          )}
-          <ul className="mt-2">
-            {plan.map((task) => (
-              <TaskRow
-                key={`${date}/${task.id}`}
-                task={task}
-                date={date}
-                isToday={date === today}
-                done={day?.doneTaskIds.includes(task.id) ?? false}
-                timer={timer}
-                onSave={(changed) => save([changed])}
-                onDelete={() => watchSave(deletePlanTask(uid, date, task.id))}
-              />
-            ))}
-          </ul>
-          {plan.length < MAX_PLAN_TASKS ? (
-            <AddTask key={`add/${date}`} onAdd={(task) => save([{ ...task, id: newTaskId(Date.now()) }])} />
-          ) : (
+          <TaskList day={date} tasks={plan}>
+            {plan.length === 0 && (
+              <p className="text-muted">
+                Nothing planned yet. Add tasks and set a timer for each one, or drag a mini goal here.
+              </p>
+            )}
+            <ul>
+              {plan.map((task) => (
+                <TaskRow
+                  key={`${date}/${task.id}`}
+                  task={task}
+                  date={date}
+                  today={today}
+                  done={day?.doneTaskIds.includes(task.id) ?? false}
+                  goal={goalOfTask(goals, task.id)}
+                  goals={goals}
+                  isFull={isFull}
+                  timer={timer}
+                  onSave={(changed, to) =>
+                    watchSave(
+                      changePlanTask(
+                        uid,
+                        changed,
+                        { day: date, goalId: goalOfTask(goals, task.id)?.id ?? null },
+                        to,
+                      ),
+                    )
+                  }
+                  onDelete={() =>
+                    watchSave(
+                      deletePlanTask(uid, task.id, {
+                        day: date,
+                        goalId: goalOfTask(goals, task.id)?.id ?? null,
+                      }),
+                    )
+                  }
+                />
+              ))}
+            </ul>
+          </TaskList>
+          {plan.length >= MAX_PLAN_TASKS ? (
             <p className="mt-4 text-muted">This day is full: {MAX_PLAN_TASKS} tasks.</p>
+          ) : draft ? (
+            <div className="mt-4 rounded-xl bg-well p-4">
+              <PlanTaskForm
+                key={`${date}/${draft.key}`}
+                initial={{ ...BLANK, text: draft.goal?.text ?? '' }}
+                initialGoalId={draft.goal?.id ?? null}
+                goals={goals}
+                submitLabel="Add task"
+                cancelLabel="Close"
+                onCancel={() => onDraftChange(null)}
+                onSubmit={(task, { goalId }) => {
+                  const id = newTaskId(Date.now())
+                  watchSave(addPlanTasks(uid, date, [{ ...task, id }], goalId))
+                  // A form opened for a goal closes; otherwise it is ready for the next task.
+                  if (draft.goal) onDraftChange(null)
+                  else openForm(null)
+                }}
+              />
+            </div>
+          ) : (
+            <Button className="mt-4 w-full" onClick={() => openForm(null)}>
+              Add a task
+            </Button>
           )}
         </>
       )}
@@ -104,33 +175,78 @@ interface DayPickerProps {
 function DayPicker({ today, selected, days, onSelect }: DayPickerProps) {
   return (
     <div role="group" aria-label="Choose a day to plan" className="grid grid-cols-7 gap-1.5">
-      {Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, i)).map((day) => {
-        const count = days?.get(day)?.plan.length ?? 0
-        const name = formatDateKey(day, { weekday: 'long', day: 'numeric', month: 'long' })
-        const tasks = count === 0 ? 'nothing planned' : `${count} ${count === 1 ? 'task' : 'tasks'}`
-        return (
-          <button
-            key={day}
-            type="button"
-            aria-pressed={day === selected}
-            onClick={() => onSelect(day)}
-            className={`flex min-h-16 min-w-0 flex-col items-center justify-center rounded-xl transition ${
-              day === selected ? 'bg-accent text-on-accent' : 'bg-well text-ink hover:opacity-80'
-            }`}
-          >
-            <span className="sr-only">{`${day === today ? 'Today, ' : ''}${name}, ${tasks}`}</span>
-            <span aria-hidden="true" className="text-xs">
-              {formatDateKey(day, { weekday: 'short' })}
-            </span>
-            <span aria-hidden="true" className="text-lg leading-tight font-semibold tabular-nums">
-              {formatDateKey(day, { day: 'numeric' })}
-            </span>
-            <span className="flex h-2 items-center">
-              {count > 0 && <span className="size-1.5 rounded-full bg-current" />}
-            </span>
-          </button>
-        )
-      })}
+      {Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, i)).map((day) => (
+        <DayButton
+          key={day}
+          day={day}
+          isToday={day === today}
+          isSelected={day === selected}
+          count={days?.get(day)?.plan.length ?? 0}
+          onSelect={() => onSelect(day)}
+        />
+      ))}
+    </div>
+  )
+}
+
+interface DayButtonProps {
+  day: string
+  isToday: boolean
+  isSelected: boolean
+  count: number
+  onSelect: () => void
+}
+
+function DayButton({ day, isToday, isSelected, count, onSelect }: DayButtonProps) {
+  const name = formatDateKey(day, { weekday: 'long', day: 'numeric', month: 'long' })
+  const tasks = count === 0 ? 'nothing planned' : `${count} ${count === 1 ? 'task' : 'tasks'}`
+  const target: DropTarget = { kind: 'day', label: name, day }
+  const { setNodeRef, isOver } = useDroppable({ id: `day/${day}`, data: target })
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      aria-pressed={isSelected}
+      onClick={onSelect}
+      className={`flex min-h-16 min-w-0 flex-col items-center justify-center rounded-xl transition ${
+        isSelected ? 'bg-accent text-on-accent' : 'bg-well text-ink hover:opacity-80'
+      } ${isOver ? 'scale-105 ring-3 ring-accent ring-offset-2 ring-offset-card' : ''}`}
+    >
+      <span className="sr-only">{`${isToday ? 'Today, ' : ''}${name}, ${tasks}`}</span>
+      <span aria-hidden="true" className="text-xs">
+        {formatDateKey(day, { weekday: 'short' })}
+      </span>
+      <span aria-hidden="true" className="text-lg leading-tight font-semibold tabular-nums">
+        {formatDateKey(day, { day: 'numeric' })}
+      </span>
+      <span className="flex h-2 items-center">
+        {count > 0 && <span className="size-1.5 rounded-full bg-current" />}
+      </span>
+    </button>
+  )
+}
+
+interface TaskListProps {
+  day: string
+  tasks: PlanTask[]
+  children: ReactNode
+}
+
+/** The open day's tasks: they can be reordered, and a mini goal can be dropped anywhere here. */
+function TaskList({ day, tasks, children }: TaskListProps) {
+  const target: DropTarget = { kind: 'list', label: 'the open day', day }
+  const { setNodeRef, isOver, active } = useDroppable({ id: 'list', data: target })
+  const isGoal = (active?.data.current as DragItem | undefined)?.kind === 'goal'
+  return (
+    <div
+      ref={setNodeRef}
+      className={`-mx-2 mt-2 rounded-xl px-2 py-1 ${isGoal ? 'outline-2 outline-dashed outline-accent' : ''} ${
+        isGoal && isOver ? 'bg-well' : ''
+      }`}
+    >
+      <SortableContext items={tasks.map((t) => `task/${t.id}`)} strategy={verticalListSortingStrategy}>
+        {children}
+      </SortableContext>
     </div>
   )
 }
@@ -210,32 +326,61 @@ function CarryOver({ uid, today, candidates, freeSlots, onCarry }: CarryOverProp
   )
 }
 
+interface TaskPlace {
+  day: string
+  goalId: string | null
+}
+
 interface TaskRowProps {
   task: PlanTask
   date: string
-  isToday: boolean
+  today: string
   done: boolean
+  goal: Goal | undefined
+  goals: Goal[]
+  isFull: (day: string) => boolean
   timer: FocusTimerControls
-  onSave: (task: PlanTask) => void
+  onSave: (task: PlanTask, to: TaskPlace) => void
   onDelete: () => void
 }
 
-function TaskRow({ task, date, isToday, done, timer, onSave, onDelete }: TaskRowProps) {
+function TaskRow({
+  task,
+  date,
+  today,
+  done,
+  goal,
+  goals,
+  isFull,
+  timer,
+  onSave,
+  onDelete,
+}: TaskRowProps) {
   const [editing, setEditing] = useState(false)
   const { state } = timer
   const isTiming =
     state.status !== 'idle' && state.task?.id === task.id && state.task.date === date
 
+  const item: DragItem & DropTarget = { kind: 'task', label: task.text, task, day: date }
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: `task/${task.id}`,
+    data: item,
+    disabled: editing,
+  })
+
   if (editing && !isTiming && !done) {
     return (
-      <li className="border-b border-line py-4">
+      <li ref={setNodeRef} className="border-b border-line py-4">
         <PlanTaskForm
           initial={task}
+          initialGoalId={goal?.id ?? null}
+          goals={goals}
+          days={{ today, current: date, isFull }}
           submitLabel="Save"
           cancelLabel="Cancel"
           onCancel={() => setEditing(false)}
-          onSubmit={(changed) => {
-            onSave({ ...changed, id: task.id })
+          onSubmit={(changed, to) => {
+            onSave({ ...changed, id: task.id }, { day: to.day ?? date, goalId: to.goalId })
             setEditing(false)
           }}
         />
@@ -244,13 +389,24 @@ function TaskRow({ task, date, isToday, done, timer, onSave, onDelete }: TaskRow
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line py-3">
-      <div className="min-w-0 flex-[1_1_11rem]">
-        <p className={`font-medium break-words ${done ? 'text-muted line-through' : ''}`}>{task.text}</p>
-        <p className="text-sm text-muted">
-          {task.time && `${task.time} · `}
-          {task.subject} · {formatMinutes(task.minutes)}
-        </p>
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      {...rowListeners(listeners)}
+      className={`flex cursor-grab flex-wrap items-center gap-x-2 gap-y-1 border-b border-line py-3 ${
+        isDragging ? 'opacity-40' : ''
+      }`}
+    >
+      <div className="flex min-w-0 flex-[1_1_11rem] items-center gap-1">
+        <DragHandle label={task.text} attributes={attributes} listeners={listeners} />
+        <div className="min-w-0">
+          <p className={`font-medium break-words ${done ? 'text-muted line-through' : ''}`}>{task.text}</p>
+          <p className="text-sm text-muted">
+            {task.time && `${task.time} · `}
+            {task.subject} · {formatMinutes(task.minutes)}
+          </p>
+          {goal && <p className="text-sm break-words text-accent">Goal: {goal.text}</p>}
+        </div>
       </div>
       {done ? (
         <p className="flex min-h-11 items-center gap-1.5 font-medium text-accent">
@@ -272,7 +428,7 @@ function TaskRow({ task, date, isToday, done, timer, onSave, onDelete }: TaskRow
         <div className="flex items-center">
           <IconButton icon="edit" label={`Edit task: ${task.text}`} onClick={() => setEditing(true)} />
           <IconButton icon="delete" label={`Delete task: ${task.text}`} onClick={onDelete} />
-          {isToday && (
+          {date === today && (
             <Button
               variant="primary"
               className="ml-1"
@@ -283,7 +439,7 @@ function TaskRow({ task, date, isToday, done, timer, onSave, onDelete }: TaskRow
                   subject: task.subject,
                   focusMinutes: task.minutes,
                   breakMinutes: 0,
-                  task: { id: task.id, text: task.text, date },
+                  task: { id: task.id, text: task.text, date, goalId: goal?.id ?? null },
                 })
               }
             >
@@ -300,48 +456,39 @@ type TaskDetails = Omit<PlanTask, 'id'>
 
 const BLANK: TaskDetails = { text: '', subject: 'Quant', minutes: 25, time: '' }
 
-function AddTask({ onAdd }: { onAdd: (task: TaskDetails) => void }) {
-  const [open, setOpen] = useState(false)
-  const [added, setAdded] = useState(0)
-  if (!open) {
-    return (
-      <Button variant="secondary" className="mt-4 w-full" onClick={() => setOpen(true)}>
-        Add a task
-      </Button>
-    )
-  }
-  return (
-    <div className="mt-4 rounded-xl bg-well p-4">
-      {/* A new key clears the form after each task, ready for the next one. */}
-      <PlanTaskForm
-        key={added}
-        initial={BLANK}
-        submitLabel="Add task"
-        cancelLabel="Close"
-        onCancel={() => setOpen(false)}
-        onSubmit={(task) => {
-          onAdd(task)
-          setAdded(added + 1)
-        }}
-      />
-    </div>
-  )
-}
-
 interface PlanTaskFormProps {
   initial: TaskDetails
+  initialGoalId: string | null
+  goals: Goal[]
+  /** Given when the task can also be moved to another day. */
+  days?: { today: string; current: string; isFull: (day: string) => boolean }
   submitLabel: string
   cancelLabel: string
-  onSubmit: (task: TaskDetails) => void
+  onSubmit: (task: TaskDetails, to: { goalId: string | null; day?: string }) => void
   onCancel: () => void
 }
 
-function PlanTaskForm({ initial, submitLabel, cancelLabel, onSubmit, onCancel }: PlanTaskFormProps) {
+function PlanTaskForm({
+  initial,
+  initialGoalId,
+  goals,
+  days,
+  submitLabel,
+  cancelLabel,
+  onSubmit,
+  onCancel,
+}: PlanTaskFormProps) {
   const [text, setText] = useState(initial.text)
   const [subject, setSubject] = useState<Subject>(initial.subject)
   const [minutes, setMinutes] = useState(String(initial.minutes))
   const [time, setTime] = useState(initial.time)
+  const [goalId, setGoalId] = useState(initialGoalId ?? '')
+  const [day, setDay] = useState(days?.current)
   const [error, setError] = useState<string | null>(null)
+
+  const goalChoices = goals.filter(
+    (g) => g.id === initialGoalId || (!g.done && goalProgress(g).total < MAX_TASKS_PER_GOAL),
+  )
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -353,7 +500,7 @@ function PlanTaskForm({ initial, submitLabel, cancelLabel, onSubmit, onCancel }:
     }
     const problem = planTaskError(task)
     setError(problem)
-    if (!problem) onSubmit(task)
+    if (!problem) onSubmit(task, { goalId: goalId || null, day })
   }
 
   return (
@@ -375,9 +522,33 @@ function PlanTaskForm({ initial, submitLabel, cancelLabel, onSubmit, onCancel }:
       <SelectField
         label="Subject"
         value={subject}
-        options={SUBJECTS}
+        options={SUBJECTS.map((s) => ({ value: s, label: s }))}
         onChange={(e) => setSubject(e.target.value as Subject)}
       />
+      {goalChoices.length > 0 && (
+        <SelectField
+          label="Mini goal (optional)"
+          value={goalId}
+          options={[
+            { value: '', label: 'None' },
+            ...goalChoices.map((g) => ({ value: g.id, label: g.text })),
+          ]}
+          onChange={(e) => setGoalId(e.target.value)}
+        />
+      )}
+      {days && (
+        <SelectField
+          label="Day"
+          value={day}
+          options={Array.from({ length: PLAN_DAYS }, (_, i) => addDays(days.today, i))
+            .filter((d) => d === days.current || !days.isFull(d))
+            .map((d) => ({
+              value: d,
+              label: `${d === days.today ? 'Today, ' : ''}${formatDateKey(d, { weekday: 'short', day: 'numeric', month: 'short' })}`,
+            }))}
+          onChange={(e) => setDay(e.target.value)}
+        />
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field
           label="Timer (min)"

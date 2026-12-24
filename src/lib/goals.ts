@@ -4,6 +4,7 @@ import { cleanText } from './plan'
 
 export const MAX_GOALS = 20
 export const MAX_GOAL_LENGTH = 100
+export const MAX_TASKS_PER_GOAL = 100
 
 export type GoalDetails = Pick<Goal, 'text' | 'date'>
 
@@ -28,4 +29,24 @@ export function goalError(goal: GoalDetails, today: string, savedDate = ''): str
   if (!isValidDateKey(goal.date)) return 'Choose a target date.'
   if (goal.date < today && goal.date !== savedDate) return 'Choose today or a later date.'
   return null
+}
+
+export interface GoalProgress {
+  total: number
+  done: number
+  percent: number
+}
+
+export function goalProgress(goal: Goal): GoalProgress {
+  const states = Object.values(goal.tasks)
+  const done = states.filter(Boolean).length
+  return {
+    total: states.length,
+    done,
+    percent: states.length === 0 ? 0 : Math.floor((done / states.length) * 100),
+  }
+}
+
+export function goalOfTask(goals: readonly Goal[], taskId: string): Goal | undefined {
+  return goals.find((goal) => taskId in goal.tasks)
 }

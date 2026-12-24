@@ -1,18 +1,24 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
+import { watchGoals } from '../data/goals'
+import { changePlanTask, savePlanOrder } from '../data/plan'
 import { useDays } from '../hooks/useDays'
 import { useFocusTimer } from '../hooks/useFocusTimer'
+import { useSubscription, type Subscribe } from '../hooks/useSubscription'
 import { useToday } from '../hooks/useToday'
 import { toDateKey } from '../lib/dates'
-import type { UserProfile } from '../types'
+import { MAX_TASKS_PER_GOAL, goalOfTask, goalProgress } from '../lib/goals'
+import { MAX_PLAN_TASKS, reorder } from '../lib/plan'
+import type { Goal, PlanTask, UserProfile } from '../types'
 import { DayStreak } from './DayStreak'
+import { DragAndDrop, type DragItem, type DropTarget } from './dragAndDrop'
 import { ExamCountdown } from './ExamCountdown'
 import { FocusTimer } from './FocusTimer'
 import { MiniGoals } from './MiniGoals'
 import { useNotify } from './Notifications'
-import { Timetable } from './Timetable'
+import { Timetable, type TaskDraft } from './Timetable'
 
 export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile }) {
-  const { showError } = useNotify()
+  const { showError, watchSave } = useNotify()
   const today = useToday()
   const joined = toDateKey(profile.createdAt.toMillis())
   const days = useDays(uid, today, joined)
@@ -22,21 +28,77 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
   )
   const timer = useFocusTimer(uid, onSaveFailed)
 
+
+  const goals = useSubscription(
+    useCallback<Subscribe<Goal[]>>((onData, onError) => watchGoals(uid, onData, onError), [uid]),
+  )
+  const [selected, setSelected] = useState(today)
+  // After midnight the selected day may be in the past, which can no longer be planned.
+  const date = selected < today ? today : selected
+  const [draft, setDraft] = useState<TaskDraft | null>(null)
+
+  const planGoal = (goal: Goal, day: string) => {
+    if ((days.data?.get(day)?.plan.length ?? 0) >= MAX_PLAN_TASKS) {
+      return showError(`That day is full: ${MAX_PLAN_TASKS} tasks.`)
+    }
+    if (goalProgress(goal).total >= MAX_TASKS_PER_GOAL) {
+      return showError(`This mini goal already has ${MAX_TASKS_PER_GOAL} tasks.`)
+    }
+    setSelected(day)
+    setDraft({ key: Date.now(), goal })
+  }
+
+  const moveTask = (task: PlanTask, from: string, to: string) => {
+    const { state } = timer
+    if (days.data?.get(from)?.doneTaskIds.includes(task.id)) {
+      return showError('This task is done, so it stays on its day.')
+    }
+    if (state.status !== 'idle' && state.task?.id === task.id) {
+      return showError('Finish or reset this task’s timer before moving it.')
+    }
+    if ((days.data?.get(to)?.plan.length ?? 0) >= MAX_PLAN_TASKS) {
+      return showError(`That day is full: ${MAX_PLAN_TASKS} tasks.`)
+    }
+    const goalId = goalOfTask(goals.data ?? [], task.id)?.id ?? null
+    watchSave(changePlanTask(uid, task, { day: from, goalId }, { day: to, goalId }))
+  }
+
+  const onDrop = (item: DragItem, target: DropTarget) => {
+    if (item.kind === 'goal') return planGoal(item.goal, target.day)
+    if (target.day !== item.day) return moveTask(item.task, item.day, target.day)
+    if (target.kind === 'task' && target.task.id !== item.task.id) {
+      const plan = days.data?.get(item.day)?.plan ?? []
+      watchSave(savePlanOrder(uid, item.day, reorder(plan, item.task.id, target.task.id)))
+    }
+  }
+
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 px-4 pb-10 lg:grid-cols-2 lg:items-start lg:gap-6">
-      <ExamCountdown uid={uid} profile={profile} today={today} />
-      <DayStreak
-        uid={uid}
-        today={today}
-        joined={joined}
-        savedBest={profile.bestStreak ?? 0}
-        days={days}
-      />
-      <div className="min-w-0 lg:col-span-2">
-        <MiniGoals uid={uid} today={today} />
-      </div>
-      <Timetable uid={uid} today={today} days={days} timer={timer} />
-      <FocusTimer uid={uid} today={today} goalMinutes={profile.dailyGoalMinutes} timer={timer} />
-    </main>
+    <DragAndDrop onDrop={onDrop}>
+      <main className="mx-auto grid max-w-5xl gap-4 px-4 pb-10 lg:grid-cols-2 lg:items-start lg:gap-6">
+        <ExamCountdown uid={uid} profile={profile} today={today} />
+        <DayStreak
+          uid={uid}
+          today={today}
+          joined={joined}
+          savedBest={profile.bestStreak ?? 0}
+          days={days}
+        />
+        <div className="min-w-0 lg:col-span-2">
+          <MiniGoals uid={uid} today={today} goals={goals} onPlan={(goal) => planGoal(goal, date)} />
+        </div>
+        <Timetable
+          uid={uid}
+          today={today}
+          days={days}
+          goals={goals.data ?? []}
+          timer={timer}
+          date={date}
+          onSelectDate={setSelected}
+          draft={draft}
+          onDraftChange={setDraft}
+        />
+        <FocusTimer uid={uid} today={today} goalMinutes={profile.dailyGoalMinutes} timer={timer} />
+      </main>
+    </DragAndDrop>
   )
 }

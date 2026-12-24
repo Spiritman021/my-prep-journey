@@ -16,10 +16,22 @@ export function newTaskId(now: number): string {
   return `${now.toString(36)}-${crypto.randomUUID().slice(0, 8)}`
 }
 
-/** Tasks with a start time first, in time order, then the rest in the order added. */
-export function sortPlan(tasks: readonly PlanTask[]): PlanTask[] {
+/**
+ * Tasks the user has arranged by hand come first, in that order. The rest follow: those
+ * with a start time in time order, then the others in the order added.
+ */
+export function sortPlan(tasks: readonly PlanTask[], arranged: readonly string[] = []): PlanTask[] {
+  const position = (id: string) => {
+    const index = arranged.indexOf(id)
+    return index === -1 ? arranged.length : index
+  }
   const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
-  return [...tasks].sort((a, b) => compare(a.time || '~', b.time || '~') || compare(a.id, b.id))
+  return [...tasks].sort(
+    (a, b) =>
+      position(a.id) - position(b.id) ||
+      compare(a.time || '~', b.time || '~') ||
+      compare(a.id, b.id),
+  )
 }
 
 /** Returns what is wrong with a task, or null when it can be saved. */
@@ -31,6 +43,16 @@ export function planTaskError(task: Omit<PlanTask, 'id'>): string | null {
   }
   if (task.time !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(task.time)) return 'Enter a valid start time.'
   return null
+}
+
+/** The task ids after dragging one task to the place of another. */
+export function reorder(tasks: readonly PlanTask[], movedId: string, overId: string): string[] {
+  const ids = tasks.map((t) => t.id)
+  const from = ids.indexOf(movedId)
+  const to = ids.indexOf(overId)
+  if (from === -1 || to === -1) return ids
+  ids.splice(to, 0, ...ids.splice(from, 1))
+  return ids
 }
 
 export interface DayProgress {

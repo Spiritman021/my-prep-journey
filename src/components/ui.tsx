@@ -36,6 +36,7 @@ const iconPaths = {
   moon: 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z',
   person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-6 8-6s8 2 8 6',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 }
 
 export function Icon({ name, className = 'size-5' }: { name: keyof typeof iconPaths; className?: string }) {
@@ -46,7 +47,7 @@ export function Icon({ name, className = 'size-5' }: { name: keyof typeof iconPa
       className={`shrink-0 ${className}`}
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === 'check' ? 3 : 1.8}
+      strokeWidth={name === 'check' || name === 'grip' ? 3 : 1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -125,7 +126,7 @@ export function Field({ label, ...props }: FieldProps) {
 
 interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label: string
-  options: readonly string[]
+  options: readonly { value: string; label: string }[]
 }
 
 export function SelectField({ label, options, ...props }: SelectFieldProps) {
@@ -136,8 +137,10 @@ export function SelectField({ label, options, ...props }: SelectFieldProps) {
         {label}
       </label>
       <select id={id} className={inputClass} {...props}>
-        {options.map((option) => (
-          <option key={option}>{option}</option>
+        {options.map(({ value, label: text }) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
         ))}
       </select>
     </div>

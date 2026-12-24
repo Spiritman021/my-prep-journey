@@ -88,26 +88,38 @@ service cloud.firestore {
         && (tasks.size() < 12 || isValidPlanTask(tasks[11]));
     }
 
-    function isValidDoneList(ids) {
+    function isValidIdSet(ids, max) {
       return ids is list
-        && ids.size() <= 50
+        && ids.size() <= max
         && ids.toSet().size() == ids.size()
         && isIdList(ids);
     }
 
     function isValidDay(data) {
       return isValidPlan(data.get('plan', {}))
-        && isValidDoneList(data.get('doneTaskIds', []));
+        && isValidDayLists(data);
+    }
+
+    // 'order' holds task ids in the order the user dragged them into.
+    function isValidDayLists(data) {
+      return isValidIdSet(data.get('doneTaskIds', []), 50)
+        && isValidIdSet(data.get('order', []), 12);
     }
 
     // ---- users/{uid}/goals/{goalId} ----
 
     function isValidGoal(data) {
-      return data.keys().hasOnly(['text', 'date', 'done'])
+      let tasks = data.get('tasks', {});
+      return data.keys().hasOnly(['text', 'date', 'done', 'tasks'])
         && data.keys().hasAll(['text', 'date', 'done'])
         && isText(data.text, 1, 100)
         && isDateKey(data.date)
-        && data.done is bool;
+        && data.done is bool
+        // Timetable tasks planned for this goal: task id to whether it is done.
+        && tasks is map
+        && tasks.size() <= 100
+        && isIdList(tasks.keys())
+        && tasks.values().toSet().hasOnly([true, false]);
     }
 
     // ---- users/{uid}/sessions/{sessionId} ----
@@ -138,14 +150,15 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create: if isOwner(uid)
           && isDateKey(day)
-          && request.resource.data.keys().hasOnly(['plan', 'doneTaskIds'])
+          && request.resource.data.keys().hasOnly(['plan', 'doneTaskIds', 'order'])
           && isValidDay(request.resource.data);
         // Days saved by the first version have other fields too. Those may stay, unchanged.
         allow update: if isOwner(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'doneTaskIds'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['plan', 'doneTaskIds', 'order'])
           && (request.resource.data.get('plan', {}) == resource.data.get('plan', {})
               || isValidPlan(request.resource.data.get('plan', {})))
-          && isValidDoneList(request.resource.data.get('doneTaskIds', []));
+          && isValidDayLists(request.resource.data);
       }
 
       match /goals/{goalId} {

@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  FieldPath,
   onSnapshot,
   setDoc,
   updateDoc,
@@ -13,6 +14,11 @@ import type { Goal } from '../types'
 
 const goalsRef = (uid: string) => collection(db, 'users', uid, 'goals')
 
+export const goalRef = (uid: string, goalId: string) => doc(goalsRef(uid), goalId)
+
+/** Where a goal records whether one of its tasks is done. */
+export const goalTaskPath = (taskId: string) => new FieldPath('tasks', taskId)
+
 export function watchGoals(
   uid: string,
   onData: (goals: Goal[]) => void,
@@ -21,7 +27,11 @@ export function watchGoals(
   return onSnapshot(
     goalsRef(uid),
     (snap) =>
-      onData(sortGoals(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Goal, 'id'>) })))),
+      onData(
+        sortGoals(
+          snap.docs.map((d) => ({ id: d.id, tasks: {}, ...(d.data() as Omit<Goal, 'id' | 'tasks'>) })),
+        ),
+      ),
     onError,
   )
 }
@@ -33,11 +43,11 @@ export function addGoal(uid: string, { text, date }: GoalDetails): Promise<void>
 export function updateGoal(
   uid: string,
   goalId: string,
-  changes: Partial<Omit<Goal, 'id'>>,
+  changes: Partial<Pick<Goal, 'text' | 'date' | 'done'>>,
 ): Promise<void> {
-  return updateDoc(doc(goalsRef(uid), goalId), changes)
+  return updateDoc(goalRef(uid, goalId), changes)
 }
 
 export function deleteGoal(uid: string, goalId: string): Promise<void> {
-  return deleteDoc(doc(goalsRef(uid), goalId))
+  return deleteDoc(goalRef(uid, goalId))
 }

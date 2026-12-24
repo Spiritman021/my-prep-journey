@@ -116,7 +116,12 @@ export function formatMinutes(total: number): string {
 function parseTask(value: unknown): TimerTask | null {
   const t = (value ?? {}) as Record<string, unknown>
   return typeof t.id === 'string' && typeof t.text === 'string' && typeof t.date === 'string'
-    ? { id: t.id, text: t.text, date: t.date }
+    ? {
+        id: t.id,
+        text: t.text,
+        date: t.date,
+        goalId: typeof t.goalId === 'string' ? t.goalId : null,
+      }
     : null
 }
 

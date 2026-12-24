@@ -151,8 +151,8 @@ JAVA_HOME="$(brew --prefix openjdk@21)" PATH="$(brew --prefix openjdk@21)/bin:$P
 ## How it works
 
 - **Dates** always use India time (Asia/Kolkata), whatever the device is set to.
-- **Mini goals** are smaller targets with their own date, up to 20 at a time. They do not affect the streak.
-- **Timetable**: plan today and the next 13 days, up to 12 tasks a day. Each task has its own timer length.
+- **Mini goals** are smaller targets with their own date, up to 20 at a time. They do not affect the streak. Tasks planned for a goal fill its progress bar as their timers finish; ticking the goal itself is up to you.
+- **Timetable**: plan today and the next 13 days, up to 12 tasks a day. Each task has its own timer length. Drag tasks to reorder them or onto another day to move them, and drag a mini goal onto a day to plan a task for it.
 - **A task is done** only when its timer runs to the end. It counts for the day it was planned on, and only today's tasks can be started.
 - **Day streak**: a day counts when at least 60% of its tasks are done. A day with no timetable breaks the streak. Today never breaks it before midnight.
 - **Focus sessions** count on the day they finish. Pausing keeps the remaining time; Reset discards the session. Free sessions add study time but do not complete a task.

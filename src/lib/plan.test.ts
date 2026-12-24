@@ -6,6 +6,7 @@ import {
   dayProgress,
   newTaskId,
   planTaskError,
+  reorder,
   sortPlan,
   tasksToCarry,
 } from './plan'
@@ -56,6 +57,19 @@ describe('sortPlan', () => {
   it('orders by start time, then by the order added', () => {
     const tasks = [task('3'), task('2', { time: '18:00' }), task('1'), task('4', { time: '06:30' })]
     expect(sortPlan(tasks).map((t) => t.id)).toEqual(['4', '2', '1', '3'])
+  })
+
+  it('keeps a hand-made order, with new tasks after it', () => {
+    const tasks = [task('1', { time: '06:00' }), task('2'), task('3'), task('4', { time: '05:00' })]
+    expect(sortPlan(tasks, ['3', '1', 'gone']).map((t) => t.id)).toEqual(['3', '1', '4', '2'])
+  })
+
+  it('moves a task up or down to the place of another', () => {
+    const tasks = [task('a'), task('b'), task('c')]
+    expect(reorder(tasks, 'a', 'c')).toEqual(['b', 'c', 'a'])
+    expect(reorder(tasks, 'c', 'a')).toEqual(['c', 'a', 'b'])
+    expect(reorder(tasks, 'a', 'a')).toEqual(['a', 'b', 'c'])
+    expect(reorder(tasks, 'x', 'a')).toEqual(['a', 'b', 'c'])
   })
 
   it('makes ids that sort by when they were made', () => {

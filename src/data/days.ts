@@ -1,12 +1,10 @@
 import {
   collection,
-  deleteField,
   doc,
   documentId,
   getDocs,
   onSnapshot,
   query,
-  setDoc,
   where,
   type DocumentData,
   type QuerySnapshot,
@@ -28,7 +26,7 @@ const daysBetweenKeys = (uid: string, from: string, to: string) =>
   )
 
 /** The timetable is stored as a map from task id to task, so ids are always unique. */
-type StoredTask = Omit<PlanTask, 'id'>
+export type StoredTask = Omit<PlanTask, 'id'>
 
 function toDays(snap: QuerySnapshot<DocumentData>): Days {
   return new Map(
@@ -38,7 +36,10 @@ function toDays(snap: QuerySnapshot<DocumentData>): Days {
       return [
         d.id,
         {
-          plan: sortPlan(plan.map(([id, task]) => ({ id, ...task }))),
+          plan: sortPlan(
+            plan.map(([id, task]) => ({ id, ...task })),
+            (data.order ?? []) as string[],
+          ),
           doneTaskIds: (data.doneTaskIds ?? []) as string[],
         },
       ]
@@ -63,16 +64,4 @@ export async function fetchDays(
 ): Promise<{ days: Days; fromCache: boolean }> {
   const snap = await getDocs(daysBetweenKeys(uid, from, to))
   return { days: toDays(snap), fromCache: snap.metadata.fromCache }
-}
-
-/** Adds or replaces only these tasks, so edits from two devices do not undo each other. */
-export function savePlanTasks(uid: string, day: string, tasks: PlanTask[]): Promise<void> {
-  const plan = Object.fromEntries(
-    tasks.map(({ id, text, subject, minutes, time }) => [id, { text, subject, minutes, time }]),
-  )
-  return setDoc(dayRef(uid, day), { plan }, { merge: true })
-}
-
-export function deletePlanTask(uid: string, day: string, taskId: string): Promise<void> {
-  return setDoc(dayRef(uid, day), { plan: { [taskId]: deleteField() } }, { merge: true })
 }
