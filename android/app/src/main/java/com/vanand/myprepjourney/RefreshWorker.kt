@@ -70,7 +70,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             .documents.associate { it.id to parseDay(it.data.orEmpty()) }
 
     companion object {
-        private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
         suspend fun redraw(context: Context) {
             WidgetData.reload(context)

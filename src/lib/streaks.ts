@@ -32,13 +32,3 @@ export function longestStreak(done: DoneDates): number {
 export function countedDays(days: ReadonlyMap<string, DayDoc>): Set<string> {
   return new Set([...days].filter(([, day]) => dayProgress(day).counts).map(([key]) => key))
 }
-
-/**
- * True when the streak reaches back to the oldest loaded day, so it may continue
- * into days that have not been loaded yet.
- */
-export function needsOlderDays(done: DoneDates, today: string, loadedFrom: string): boolean {
-  const end = done.has(today) ? today : addDays(today, -1)
-  const length = runEndingOn(done, end)
-  return length > 0 && addDays(end, -(length - 1)) <= loadedFrom
-}

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { watchGoals } from '../data/goals'
 import { markClassDone, unmarkClass } from '../data/classMarks'
 import { changePlanTask, savePlanOrder, setTaskDone } from '../data/plan'
@@ -33,7 +33,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
   const today = useToday()
   const joined = toDateKey(profile.createdAt.toMillis())
   const days = useDays(uid, today, joined)
-  const classProgress = useClassProgress(uid, joined, days.liveFrom, days.data)
+  const classProgress = useClassProgress(uid, days)
   const onSaveFailed = useCallback(
     () => showError('Your focus session could not be saved.'),
     [showError],
@@ -45,9 +45,13 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
     useCallback<Subscribe<Goal[]>>((onData, onError) => watchGoals(uid, onData, onError), [uid]),
   )
   const repeats = useRepeats(uid, today, days.data, watchSave)
-  const [selected, setSelected] = useState(today)
-  // After midnight the selected day may be in the past, which can no longer be planned.
-  const date = selected < today ? today : selected
+  const [selected, setSelected] = useState({ day: today, chosenOn: today })
+  // A day left open past midnight gives way to the new day. One opened as an earlier day stays.
+  const date = selected.day < today && selected.day >= selected.chosenOn ? today : selected.day
+  const selectDay = (day: string) => setSelected({ day, chosenOn: today })
+  // Earlier days can be marked but not planned.
+  const planDate = date < today ? today : date
+  const timetable = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<TaskDraft | null>(null)
 
   const planGoal = (goal: Goal, day: string) => {
@@ -57,7 +61,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
     if (goalProgress(goal).total >= MAX_TASKS_PER_GOAL) {
       return showError(`This mini goal already has ${MAX_TASKS_PER_GOAL} tasks.`)
     }
-    setSelected(day)
+    selectDay(day)
     setDraft({ key: Date.now(), goal, lesson: null })
   }
 
@@ -65,7 +69,7 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
     if ((days.data?.get(day)?.plan.length ?? 0) >= MAX_PLAN_TASKS) {
       return showError(`That day is full: ${MAX_PLAN_TASKS} tasks.`)
     }
-    setSelected(day)
+    selectDay(day)
     setDraft({ key: Date.now(), goal: null, lesson })
   }
 
@@ -143,29 +147,34 @@ export function Dashboard({ uid, profile }: { uid: string; profile: UserProfile 
           joined={joined}
           savedBest={profile.bestStreak ?? 0}
           days={days}
+          onOpenDay={(day) => {
+            selectDay(day)
+            timetable.current?.scrollIntoView()
+          }}
         />
         <div className="min-w-0 lg:col-span-2">
-          <MiniGoals uid={uid} today={today} goals={goals} onPlan={(goal) => planGoal(goal, date)} />
+          <MiniGoals uid={uid} today={today} goals={goals} onPlan={(goal) => planGoal(goal, planDate)} />
         </div>
         {/* Next to the timetable on a wide screen, and just above it on a phone. */}
         <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">
           <ClassList
             progress={classProgress}
-            onPlan={(lesson) => planLesson(lesson, date)}
+            onPlan={(lesson) => planLesson(lesson, planDate)}
             onDone={(courseId, title) => watchSave(markClassDone(uid, courseId, title))}
             onUndo={undoClass}
           />
         </div>
-        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-3">
+        <div ref={timetable} className="min-w-0 scroll-mt-4 lg:col-start-1 lg:row-span-2 lg:row-start-3">
           <Timetable
             uid={uid}
             today={today}
+            joined={joined}
             days={days}
             goals={goals.data ?? []}
             repeats={repeats}
             timer={timer}
             date={date}
-            onSelectDate={setSelected}
+            onSelectDate={selectDay}
             draft={draft}
             onDraftChange={setDraft}
           />

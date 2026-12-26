@@ -13,6 +13,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -29,12 +30,10 @@ import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
-import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextDecoration
@@ -114,7 +113,7 @@ class TasksWidget : GlanceAppWidget() {
                     state.snapshot == null -> Text("Open Prep Journey and sign in", style = small)
                     day.tasks.isEmpty() -> Text("Nothing planned for today. Tap to add tasks.", style = small)
                     else -> LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-                        items(day.tasks) { TaskRow(it, it.id in day.doneIds) }
+                        items(day.tasks) { TaskRow(it, it.id in day.doneIds, state.today.toString()) }
                     }
                 }
             }
@@ -123,18 +122,22 @@ class TasksWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun TaskRow(task: Task, done: Boolean) {
+private fun TaskRow(task: Task, done: Boolean, date: String) {
     Row(
-        modifier = GlanceModifier.fillMaxWidth().padding(vertical = 6.dp).clickable(open),
+        modifier = GlanceModifier.fillMaxWidth().clickable(open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             provider = ImageProvider(if (done) R.drawable.ic_done else R.drawable.ic_open),
-            contentDescription = if (done) "Done" else "Not done",
+            contentDescription = if (done) "Mark as not done: ${task.text}" else "Mark done: ${task.text}",
             colorFilter = ColorFilter.tint(if (done) ACCENT else MUTED),
-            modifier = GlanceModifier.size(20.dp),
+            // Large enough to tap, with the circle itself 20 dp wide.
+            modifier = GlanceModifier.size(48.dp).padding(14.dp).clickable(
+                actionRunCallback<MarkAction>(
+                    actionParametersOf(MARK_DATE to date, MARK_TASK to task.id, MARK_DONE to !done),
+                ),
+            ),
         )
-        Spacer(GlanceModifier.width(10.dp))
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
                 task.text,
@@ -150,6 +153,24 @@ private fun TaskRow(task: Task, done: Boolean) {
                 style = small,
             )
         }
+    }
+}
+
+private val MARK_DATE = ActionParameters.Key<String>("date")
+private val MARK_TASK = ActionParameters.Key<String>("task")
+private val MARK_DONE = ActionParameters.Key<Boolean>("done")
+
+/** Shows the change at once, then saves it. */
+class MarkAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val date = parameters[MARK_DATE] ?: return
+        val taskId = parameters[MARK_TASK] ?: return
+        val done = parameters[MARK_DONE] ?: return
+        MarkWorker.enqueue(context, date, taskId, done)
+        WidgetData.reload(context)
+        val snapshot = WidgetData.state.value.snapshot ?: return
+        WidgetData.save(context, snapshot.mark(date, taskId, done))
+        RefreshWorker.redraw(context)
     }
 }
 

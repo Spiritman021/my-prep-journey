@@ -57,6 +57,17 @@ class PlanTest {
     }
 
     @Test
+    fun `marking a task changes its day and the streak`() {
+        val date = today.toString()
+        val before = Snapshot(counted(1), mapOf(date to day(2, 1)))
+        val marked = before.mark(date, "t1", done = true)
+        assertEquals(2, marked.upcoming[date]?.done)
+        assertEquals(2, currentStreak(marked.counted, today))
+        assertEquals(before, marked.mark(date, "t1", done = false))
+        assertEquals(before, before.mark("2026-03-09", "t1", done = true))
+    }
+
+    @Test
     fun `days from the first version are empty`() {
         assertEquals(Day(), parseDay(mapOf("tasks" to listOf(mapOf("id" to "1")))))
     }

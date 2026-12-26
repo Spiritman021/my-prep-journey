@@ -1,3 +1,4 @@
+import { daysBetween } from './dates'
 import { MAX_FOCUS_MINUTES } from './timer'
 import { SUBJECTS, type DayDoc, type PlanTask } from '../types'
 
@@ -5,6 +6,13 @@ export const MAX_PLAN_TASKS = 12
 export const MAX_TASK_LENGTH = 200
 /** Today and the days after it that can be planned. */
 export const PLAN_DAYS = 28
+/** The timetable shows this many days at a time. */
+export const PAGE_DAYS = 14
+
+/** Which page of days a day is on: 0 starts today, 1 comes after it and -1 before it. */
+export function dayPage(today: string, day: string): number {
+  return Math.floor(daysBetween(today, day) / PAGE_DAYS)
+}
 
 /** Trims, collapses spaces and limits the length of anything the user types. */
 export function cleanText(text: string, maxLength: number): string {
@@ -76,6 +84,15 @@ export function dayProgress(day: DayDoc | undefined): DayProgress {
     needed,
     counts: total > 0 && done >= needed,
   }
+}
+
+/** A task carried over keeps its id, so it can be done on one day and not on another. */
+export function isDoneOnAnotherDay(
+  days: ReadonlyMap<string, DayDoc>,
+  day: string,
+  taskId: string,
+): boolean {
+  return [...days].some(([key, { doneTaskIds }]) => key !== day && doneTaskIds.includes(taskId))
 }
 
 const sameTask = (a: PlanTask, b: PlanTask) =>

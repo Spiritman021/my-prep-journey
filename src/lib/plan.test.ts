@@ -3,7 +3,9 @@ import type { DayDoc, PlanTask } from '../types'
 import {
   MAX_PLAN_TASKS,
   carryOverCandidates,
+  dayPage,
   dayProgress,
+  isDoneOnAnotherDay,
   newTaskId,
   planTaskError,
   reorder,
@@ -22,6 +24,26 @@ const task = (id: string, overrides: Partial<PlanTask> = {}): PlanTask => ({
 const day = (total: number, done: number): DayDoc => ({
   plan: Array.from({ length: total }, (_, i) => task(`t${i}`)),
   doneTaskIds: Array.from({ length: done }, (_, i) => `t${i}`),
+})
+
+describe('dayPage', () => {
+  it('puts today first on page 0 and earlier days on negative pages', () => {
+    const page = (key: string) => dayPage('2026-03-15', key)
+    expect(['2026-03-15', '2026-03-28', '2026-03-29'].map(page)).toEqual([0, 0, 1])
+    expect(['2026-03-14', '2026-03-01', '2026-02-28'].map(page)).toEqual([-1, -1, -2])
+  })
+})
+
+describe('isDoneOnAnotherDay', () => {
+  it('looks at every day except the given one', () => {
+    const days = new Map([
+      ['2026-03-14', day(2, 1)],
+      ['2026-03-15', day(2, 2)],
+    ])
+    expect(isDoneOnAnotherDay(days, '2026-03-15', 't0')).toBe(true)
+    expect(isDoneOnAnotherDay(days, '2026-03-14', 't1')).toBe(true)
+    expect(isDoneOnAnotherDay(days, '2026-03-15', 't1')).toBe(false)
+  })
 })
 
 describe('dayProgress', () => {

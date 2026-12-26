@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   documentId,
-  getDocs,
   onSnapshot,
   query,
   where,
@@ -55,13 +54,4 @@ export function watchDays(
   onError: (error: unknown) => void,
 ): Unsubscribe {
   return onSnapshot(daysBetweenKeys(uid, from, to), (snap) => onData(toDays(snap)), onError)
-}
-
-export async function fetchDays(
-  uid: string,
-  from: string,
-  to: string,
-): Promise<{ days: Days; fromCache: boolean }> {
-  const snap = await getDocs(daysBetweenKeys(uid, from, to))
-  return { days: toDays(snap), fromCache: snap.metadata.fromCache }
 }

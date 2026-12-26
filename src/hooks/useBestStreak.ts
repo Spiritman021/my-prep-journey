@@ -1,50 +1,33 @@
 import { useEffect, useRef } from 'react'
-import { fetchDays } from '../data/days'
 import { saveBestStreak } from '../data/profile'
-import { addDays } from '../lib/dates'
-import { countedDays, longestStreak } from '../lib/streaks'
 
 interface BestStreakInput {
   uid: string
-  today: string
-  joined: string
   /** The saved record. */
   saved: number
-  /** The current streak, or null while it is still loading. */
-  current: number | null
-  todayCounts: boolean
+  /** The longest streak in all the days, or null while they are loading. */
+  longest: number | null
 }
 
-/** Keeps the saved record in step with the current streak, and returns the best to show. */
-export function useBestStreak({ uid, today, joined, saved, current, todayCounts }: BestStreakInput) {
+/** Keeps the saved record in step with the days, and returns the best to show. */
+export function useBestStreak({ uid, saved, longest }: BestStreakInput) {
   // A value the server refused is not sent again, so a failure cannot repeat forever.
   const refused = useRef<number | null>(null)
-  useEffect(() => {
-    if (current === null || current <= saved || refused.current === current) return
-    saveBestStreak(uid, current).catch(() => {
-      refused.current = current
-    })
-  }, [uid, current, saved])
-
-  /*
-   * Adding tasks can take today back under 60%, which undoes a record set today. The saved
-   * number cannot tell whether an older run was just as long, so measure the history.
-   */
-  const latest = useRef({ day: today, counts: todayCounts, saved, current })
+  const latest = useRef({ saved, longest })
   useEffect(() => {
     const before = latest.current
-    latest.current = { day: today, counts: todayCounts, saved, current }
-    const undone = before.day === today && before.counts && !todayCounts
-    if (!undone || before.current === null || Math.max(saved, before.saved) !== before.current) return
-    fetchDays(uid, joined, addDays(today, -1)).then(
-      ({ days, fromCache }) => {
-        if (fromCache || latest.current.counts) return
-        return saveBestStreak(uid, longestStreak(countedDays(days)))
-      },
-    ).catch(() => {
-      // The record stays one day too high until the streak next grows. Nothing is lost.
+    latest.current = { saved, longest }
+    if (longest === null || longest === saved || refused.current === longest) return
+    // Taking back a mark, or adding tasks, can undo the record that those days had set.
+    const undone =
+      before.longest !== null &&
+      longest < before.longest &&
+      Math.max(saved, before.saved) === before.longest
+    if (longest < saved && !undone) return
+    saveBestStreak(uid, longest).catch(() => {
+      refused.current = longest
     })
-  }, [uid, today, joined, saved, current, todayCounts])
+  }, [uid, longest, saved])
 
-  return Math.max(saved, current ?? 0)
+  return Math.max(saved, longest ?? 0)
 }

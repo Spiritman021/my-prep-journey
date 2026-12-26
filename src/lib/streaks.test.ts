@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lastDays } from './dates'
-import { countedDays, currentStreak, longestStreak, needsOlderDays } from './streaks'
+import { countedDays, currentStreak, longestStreak } from './streaks'
 
 const TODAY = '2026-03-10'
 
@@ -66,18 +66,5 @@ describe('countedDays', () => {
       ['2026-03-09', done],
     ])
     expect(currentStreak(countedDays(days), TODAY)).toBe(1)
-  })
-})
-
-describe('needsOlderDays', () => {
-  const window = lastDays(TODAY, 7)
-  const from = window[0]!
-
-  it('asks for more only when the streak fills the loaded window', () => {
-    expect(needsOlderDays(new Set(window), TODAY, from)).toBe(true)
-    expect(needsOlderDays(new Set(window.slice(0, 6)), TODAY, from)).toBe(true) // today not reached
-    expect(needsOlderDays(new Set(window.slice(1)), TODAY, from)).toBe(false)
-    expect(needsOlderDays(new Set([from]), TODAY, from)).toBe(false) // already broken
-    expect(needsOlderDays(new Set(), TODAY, from)).toBe(false)
   })
 })

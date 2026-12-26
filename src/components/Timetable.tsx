@@ -13,10 +13,13 @@ import { MAX_TASKS_PER_GOAL, goalOfTask, goalProgress } from '../lib/goals'
 import {
   MAX_PLAN_TASKS,
   MAX_TASK_LENGTH,
+  PAGE_DAYS,
   PLAN_DAYS,
   carryOverCandidates,
   cleanText,
+  dayPage,
   dayProgress,
+  isDoneOnAnotherDay,
   newTaskId,
   planTaskError,
   tasksToCarry,
@@ -44,6 +47,8 @@ import {
 interface TimetableProps {
   uid: string
   today: string
+  /** The day the account was made. No day before it can be opened. */
+  joined: string
   days: Subscription<Days>
   goals: Goal[]
   repeats: RepeatingTask[]
@@ -67,6 +72,7 @@ export interface TaskDraft {
 export function Timetable({
   uid,
   today,
+  joined,
   days,
   goals,
   repeats,
@@ -80,6 +86,7 @@ export function Timetable({
 
   const day = days.data?.get(date)
   const plan = day?.plan ?? []
+  const isPast = date < today
   const yesterday = days.data?.get(addDays(today, -1))
   const openForm = () => onDraftChange({ key: (draft?.key ?? 0) + 1, goal: null, lesson: null })
   const stopRepeating = (repeat: RepeatingTask) => {
@@ -96,6 +103,12 @@ export function Timetable({
       showError(`No revision was added on ${full.map(shortDate).join(' or ')}, because that day is full.`)
     }
   }
+  const markDone = (taskId: string, done: boolean) => {
+    // The mini goal still counts a task that stays done on another day.
+    const keepGoal = !done && isDoneOnAnotherDay(days.data ?? new Map(), date, taskId)
+    const goalId = keepGoal ? null : (goalOfTask(goals, taskId)?.id ?? null)
+    watchSave(setTaskDone(uid, taskId, { day: date, goalId }, done))
+  }
   const isFull = (day: string) => (days.data?.get(day)?.plan.length ?? 0) >= MAX_PLAN_TASKS
 
   return (
@@ -106,12 +119,19 @@ export function Timetable({
         <ErrorNotice message={dataErrorMessage(days.error)} onRetry={days.retry} />
       ) : (
         <>
-          <DayPicker today={today} selected={date} days={days.data} onSelect={onSelectDate} />
-          <h3 className="mt-3 font-semibold">
-            {date === today ? 'Today, ' : ''}
-            {formatDateKey(date, { weekday: 'long', day: 'numeric', month: 'long' })}
-          </h3>
-          {date === today && plan.length > 0 && <Progress day={day} />}
+          <DayPicker today={today} joined={joined} selected={date} days={days.data} onSelect={onSelectDate} />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3">
+            <h3 className="font-semibold">
+              {date === today ? 'Today, ' : ''}
+              {formatDateKey(date, { weekday: 'long', day: 'numeric', month: 'long' })}
+            </h3>
+            {isPast && (
+              <Button variant="quiet" onClick={() => onSelectDate(today)}>
+                Back to today
+              </Button>
+            )}
+          </div>
+          {date <= today && plan.length > 0 && <Progress day={day} isPast={isPast} />}
           {date === today && (
             <CarryOver
               key={`carry-over/${today}`}
@@ -124,10 +144,12 @@ export function Timetable({
               }
             />
           )}
-          <TaskList day={date} tasks={plan}>
+          <TaskList day={date} tasks={plan} isPast={isPast}>
             {plan.length === 0 && (
               <p className="text-muted">
-                Nothing planned yet. Add tasks and set a timer for each one, or drag a mini goal or class here.
+                {isPast
+                  ? 'Nothing was planned on this day.'
+                  : 'Nothing planned yet. Add tasks and set a timer for each one, or drag a mini goal or class here.'}
               </p>
             )}
             <ul>
@@ -144,16 +166,7 @@ export function Timetable({
                   timer={timer}
                   revisions={revisionDays(task.id, days.data ?? new Map())}
                   onRevise={() => addRevisions(task)}
-                  onDone={(done) =>
-                    watchSave(
-                      setTaskDone(
-                        uid,
-                        task.id,
-                        { day: date, goalId: goalOfTask(goals, task.id)?.id ?? null },
-                        done,
-                      ),
-                    )
-                  }
+                  onDone={(done) => markDone(task.id, done)}
                   onSave={(changed, to) =>
                     watchSave(
                       changePlanTask(
@@ -176,7 +189,7 @@ export function Timetable({
               ))}
             </ul>
           </TaskList>
-          {plan.length >= MAX_PLAN_TASKS ? (
+          {isPast ? null : plan.length >= MAX_PLAN_TASKS ? (
             <p className="mt-4 text-muted">This day is full: {MAX_PLAN_TASKS} tasks.</p>
           ) : draft ? (
             <div className="mt-4 rounded-xl bg-well p-4">
@@ -253,36 +266,56 @@ function Repeats({ repeats, onStop }: RepeatsProps) {
 
 const shortDate = (day: string) => formatDateKey(day, { day: 'numeric', month: 'short' })
 
-const PICKER_DAYS = 14
-
 interface DayPickerProps {
   today: string
+  joined: string
   selected: string
   days: Days | undefined
   onSelect: (day: string) => void
 }
 
 /** Two weeks at a time, seven days to a row, so each column is the same weekday. */
-function DayPicker({ today, selected, days, onSelect }: DayPickerProps) {
-  const [later, setLater] = useState(selected >= addDays(today, PICKER_DAYS))
-  const from = addDays(today, later ? PICKER_DAYS : 0)
+function DayPicker({ today, joined, selected, days, onSelect }: DayPickerProps) {
+  // Opening a day turns to its page. The buttons turn pages until another day is opened.
+  const [turned, setTurned] = useState({ from: selected, page: dayPage(today, selected) })
+  const page = turned.from === selected ? turned.page : dayPage(today, selected)
+  const turnTo = (to: number) => setTurned({ from: selected, page: to })
   return (
     <>
-      <div role="group" aria-label="Choose a day to plan" className="grid grid-cols-7 gap-1.5">
-        {Array.from({ length: PICKER_DAYS }, (_, i) => addDays(from, i)).map((day) => (
+      <div role="group" aria-label="Choose a day" className="grid grid-cols-7 gap-1.5">
+        {Array.from({ length: PAGE_DAYS }, (_, i) => addDays(today, page * PAGE_DAYS + i)).map((day) => (
           <DayButton
             key={day}
             day={day}
             isToday={day === today}
+            isPast={day < today}
+            disabled={day < joined && day < today}
             isSelected={day === selected}
             count={days?.get(day)?.plan.length ?? 0}
             onSelect={() => onSelect(day)}
           />
         ))}
       </div>
-      <Button variant="quiet" className="mt-1 w-full" onClick={() => setLater(!later)}>
-        {later ? 'Show the first 2 weeks' : 'Show the next 2 weeks'}
-      </Button>
+      <div className="mt-1 flex justify-between">
+        <Button
+          variant="quiet"
+          className="px-2"
+          disabled={page <= dayPage(today, joined)}
+          onClick={() => turnTo(page - 1)}
+        >
+          <Icon name="back" />
+          Earlier days
+        </Button>
+        <Button
+          variant="quiet"
+          className="px-2"
+          disabled={page >= dayPage(today, addDays(today, PLAN_DAYS - 1))}
+          onClick={() => turnTo(page + 1)}
+        >
+          Later days
+          <Icon name="back" className="size-5 rotate-180" />
+        </Button>
+      </div>
     </>
   )
 }
@@ -290,23 +323,27 @@ function DayPicker({ today, selected, days, onSelect }: DayPickerProps) {
 interface DayButtonProps {
   day: string
   isToday: boolean
+  /** Earlier days can be opened, but nothing can be dropped on them. */
+  isPast: boolean
+  disabled: boolean
   isSelected: boolean
   count: number
   onSelect: () => void
 }
 
-function DayButton({ day, isToday, isSelected, count, onSelect }: DayButtonProps) {
+function DayButton({ day, isToday, isPast, disabled, isSelected, count, onSelect }: DayButtonProps) {
   const name = formatDateKey(day, { weekday: 'long', day: 'numeric', month: 'long' })
   const tasks = count === 0 ? 'nothing planned' : `${count} ${count === 1 ? 'task' : 'tasks'}`
   const target: DropTarget = { kind: 'day', label: name, day }
-  const { setNodeRef, isOver } = useDroppable({ id: `day/${day}`, data: target })
+  const { setNodeRef, isOver } = useDroppable({ id: `day/${day}`, data: target, disabled: isPast })
   return (
     <button
       ref={setNodeRef}
       type="button"
       aria-pressed={isSelected}
+      disabled={disabled}
       onClick={onSelect}
-      className={`flex min-h-16 min-w-0 flex-col items-center justify-center rounded-xl transition ${
+      className={`flex min-h-16 min-w-0 flex-col items-center justify-center rounded-xl transition disabled:opacity-40 ${
         isSelected ? 'bg-accent text-on-accent' : 'bg-well text-ink hover:opacity-80'
       } ${isOver ? 'scale-105 ring-3 ring-accent ring-offset-2 ring-offset-card' : ''}`}
     >
@@ -327,15 +364,16 @@ function DayButton({ day, isToday, isSelected, count, onSelect }: DayButtonProps
 interface TaskListProps {
   day: string
   tasks: PlanTask[]
+  isPast: boolean
   children: ReactNode
 }
 
 /** The open day's tasks: they can be reordered, and a mini goal or class can be dropped anywhere here. */
-function TaskList({ day, tasks, children }: TaskListProps) {
+function TaskList({ day, tasks, isPast, children }: TaskListProps) {
   const target: DropTarget = { kind: 'list', label: 'the open day', day }
-  const { setNodeRef, isOver, active } = useDroppable({ id: 'list', data: target })
+  const { setNodeRef, isOver, active } = useDroppable({ id: 'list', data: target, disabled: isPast })
   const kind = (active?.data.current as DragItem | undefined)?.kind
-  const isNew = kind === 'goal' || kind === 'class'
+  const isNew = !isPast && (kind === 'goal' || kind === 'class')
   return (
     <div
       ref={setNodeRef}
@@ -350,7 +388,7 @@ function TaskList({ day, tasks, children }: TaskListProps) {
   )
 }
 
-function Progress({ day }: { day: DayDoc | undefined }) {
+function Progress({ day, isPast }: { day: DayDoc | undefined; isPast: boolean }) {
   const { total, done, percent, needed, counts } = dayProgress(day)
   const left = needed - done
   return (
@@ -363,7 +401,7 @@ function Progress({ day }: { day: DayDoc | undefined }) {
       </p>
       <div
         role="progressbar"
-        aria-label="Tasks done today"
+        aria-label={isPast ? 'Tasks done on this day' : 'Tasks done today'}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
@@ -374,8 +412,10 @@ function Progress({ day }: { day: DayDoc | undefined }) {
       </div>
       <p className={`mt-2 ${counts ? 'font-medium text-accent' : 'text-muted'}`}>
         {counts
-          ? 'Today counts towards your streak.'
-          : `Finish ${left} more ${left === 1 ? 'task' : 'tasks'} to reach 60% and count today.`}
+          ? `${isPast ? 'This day' : 'Today'} counts towards your streak.`
+          : isPast
+            ? `This day needs ${left} more ${left === 1 ? 'task' : 'tasks'} done to count towards your streak.`
+            : `Finish ${left} more ${left === 1 ? 'task' : 'tasks'} to reach 60% and count today.`}
       </p>
     </div>
   )
@@ -465,6 +505,8 @@ function TaskRow({
 }: TaskRowProps) {
   const [editing, setEditing] = useState(false)
   const { state } = timer
+  // An earlier day keeps its tasks. They can only be marked done or not done.
+  const isPast = date < today
   const isTiming =
     state.status !== 'idle' && state.task?.id === task.id && state.task.date === date
 
@@ -472,7 +514,7 @@ function TaskRow({
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: `task/${task.id}`,
     data: item,
-    disabled: editing,
+    disabled: editing || isPast,
   })
 
   if (editing && !isTiming && !done) {
@@ -500,12 +542,12 @@ function TaskRow({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...rowListeners(listeners)}
-      className={`flex cursor-grab flex-wrap items-center gap-x-2 gap-y-1 border-b border-line py-3 ${
+      className={`flex ${isPast ? '' : 'cursor-grab'} flex-wrap items-center gap-x-2 gap-y-1 border-b border-line py-3 ${
         isDragging ? 'opacity-40' : ''
       }`}
     >
       <div className="flex min-w-0 flex-[1_1_11rem] items-center gap-1">
-        <DragHandle label={task.text} attributes={attributes} listeners={listeners} />
+        {!isPast && <DragHandle label={task.text} attributes={attributes} listeners={listeners} />}
         <div className="min-w-0">
           <p className={`font-medium break-words ${done ? 'text-muted line-through' : ''}`}>{task.text}</p>
           <p className="text-sm text-muted">
@@ -520,7 +562,7 @@ function TaskRow({
       </div>
       {done ? (
         <div className="flex items-center gap-2">
-          {revisions.length === 0 && !isRevision(task.id) && (
+          {!isPast && revisions.length === 0 && !isRevision(task.id) && (
             <Button aria-label={`Add revisions after 1, 7 and 21 days: ${task.text}`} onClick={onRevise}>
               Add revisions
             </Button>
@@ -529,7 +571,7 @@ function TaskRow({
             <Icon name="check" className="size-4" />
             Done
           </p>
-          {date === today && (
+          {date <= today && (
             <IconButton icon="undo" label={`Mark as not done: ${task.text}`} onClick={() => onDone(false)} />
           )}
         </div>
@@ -556,9 +598,13 @@ function TaskRow({
         </div>
       ) : (
         <div className="flex items-center">
-          <IconButton icon="edit" label={`Edit task: ${task.text}`} onClick={() => setEditing(true)} />
-          <IconButton icon="delete" label={`Delete task: ${task.text}`} onClick={onDelete} />
-          {date === today && (
+          {!isPast && (
+            <>
+              <IconButton icon="edit" label={`Edit task: ${task.text}`} onClick={() => setEditing(true)} />
+              <IconButton icon="delete" label={`Delete task: ${task.text}`} onClick={onDelete} />
+            </>
+          )}
+          {date <= today && (
             <IconButton icon="check" label={`Mark done: ${task.text}`} onClick={() => onDone(true)} />
           )}
           {date === today && (

@@ -168,7 +168,8 @@ before the end is not saved. Questions and levels are set in `src/lib/practice.t
 ## Android app
 
 `android/` is an Android app that shows the live website and adds two home screen widgets: day
-streak and today's tasks. Because it shows the website, a website update reaches the app without
+streak and today's tasks. Tap a circle in the tasks widget to mark that task done, or tap it again
+to undo; without a connection it is saved later. Because the app shows the website, a website update reaches the app without
 installing it again. Only changes inside `android/` need a new build.
 
 1. In **Project settings > General**, add an Android app with the package name
@@ -229,7 +230,8 @@ the app, about every 30 minutes, at midnight in India, and when you press refres
 - **Dates** always use India time (Asia/Kolkata), whatever the device is set to.
 - **Mini goals** are smaller targets with their own date, up to 20 at a time. They do not affect the streak. Tasks planned for a goal fill its progress bar as they are done; ticking the goal itself is up to you.
 - **Timetable**: plan today and the next 27 days, up to 12 tasks a day. Each task has its own timer length. Drag tasks to reorder them or onto another day to move them, and drag a mini goal onto a day to plan a task for it.
-- **A task is done** when its timer runs to the end, or when you mark it done. If its timer was running or paused, the whole minutes studied so far are saved. Without a timer, no study time is added. It counts for the day it was planned on, and only today's tasks can be started or marked. Undo puts a task back but keeps any study time.
+- **A task is done** when its timer runs to the end, or when you mark it done. If its timer was running or paused, the whole minutes studied so far are saved. Without a timer, no study time is added. It counts for the day it was planned on, and only today's tasks can be started. Undo puts a task back but keeps any study time.
+- **Earlier days** open from the day streak card or with "Earlier days" in the timetable, back to the day the account was made. Their tasks can be marked done or not done, which updates the streak, but not added, changed or deleted.
 - **Repeating tasks** are copied to every day that can be planned, and to new days as they come. Changing or deleting one day's copy leaves the others alone. Full days are skipped.
 - **Revisions**: a finished task can be added again 1, 7 and 21 days later, for up to 15 minutes. They count as normal tasks on those days.
 - **Mock tests**: scores are compared as a percentage of the total marks. Accuracy is correct answers out of those attempted, over your last 5 mocks. Marks left empty use 1 per correct answer and minus ¼ per wrong one.
