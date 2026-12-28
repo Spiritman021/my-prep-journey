@@ -41,6 +41,7 @@ const iconPaths = {
   back: 'M15 5l-7 7 7 7',
   backspace: 'M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
+  notes: 'M6 3h9l4 4v14H6zM9.5 9h3M9.5 13h6M9.5 17h6',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 }

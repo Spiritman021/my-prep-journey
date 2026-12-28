@@ -1,0 +1,30 @@
+/* The look of the class notes: ruled paper in light and dark mode. Used only inside NotesReader. */
+*{box-sizing:border-box} 
+:host{display:block;color-scheme:light;font:400 16px/26px Kalam,cursive;color:#1d2b53;-webkit-text-size-adjust:100%}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
+h1{font-size:29px;line-height:52px;color:#14306e} .sub{color:#555;margin-bottom:26px;font-size:15px}
+h2{font-size:21px;line-height:26px;color:#b3202c;margin-top:26px;break-after:avoid}
+h2 span:not(.hi){text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-skip-ink:none}
+h3{font-size:17px;color:#0b6b57;break-after:avoid}
+h1,h2,h3,p,li>div{position:relative;top:3px}
+ul,ol{padding-left:22px} li{break-inside:avoid} li::marker{color:#b3202c} li{position:relative;top:3px} 
+ul ul li{top:0}
+b{color:#10204d} mark{background:linear-gradient(transparent 12%,#ffec8a 12%,#ffec8a 84%,transparent 84%);color:inherit;font-weight:700}
+.hi{color:#6a3a94}
+table{border-collapse:separate;border-spacing:0;width:100%;margin:26px 0;background:#fffefa;outline:1px solid #8f9cc0;outline-offset:-1px;font-size:15px}
+h3+table,p+table,h2+table{margin-top:13px;margin-bottom:39px}
+th,td{padding:0 8px;text-align:left;vertical-align:middle;box-shadow:inset 1px 1px 0 #a9b4d0} th{background:#dbe6fb;color:#14306e}
+tr{break-inside:avoid} thead{display:table-header-group} table.k{break-inside:avoid}
+td:first-child{font-weight:700} table.c td,table.c th{text-align:center} table.c td:first-child,table.c th:first-child{text-align:left}
+.s{font-size:14.5px} .s td:nth-child(-n+2){white-space:nowrap}
+.box{break-inside:avoid;background:#fff1ef;box-shadow:inset 0 0 0 1.5px #d0574f;border-radius:5px;padding:13px 14px;margin:26px 0;font-size:15px}
+.box *{top:0!important} .box>b:first-child{color:#b3202c} .tip{background:#eef8ee;box-shadow:inset 0 0 0 1.5px #5a9b6b} .tip>b:first-child{color:#1d6b35!important}
+.tree{break-inside:avoid;margin:26px 0;height:208px} .n{font-weight:700}
+.sheet{position:relative;max-width:860px;margin:24px auto;padding:52px 44px 78px 96px;background:repeating-linear-gradient(#fffdf4 0 25px,#c3d5ec 25px 26px);box-shadow:0 2px 14px #0002}
+.sheet:before{content:"";position:absolute;left:78px;top:0;bottom:0;width:1.5px;background:#eb9a9a}
+h2{scroll-margin-top:16px} td,th{overflow-wrap:break-word}
+.toc{background:#f3f7ff;outline:1px solid #8f9cc0;border-radius:5px;padding:13px 16px;margin-bottom:26px;font-size:15px}
+.toc b{display:block} .toc a{display:block;color:#14306e;text-decoration:none} .toc a:hover,.toc a:focus{text-decoration:underline}
+.tree{display:block;max-width:100%}
+@media(max-width:640px){.sheet{margin:0;padding:26px 12px 52px 30px}.sheet:before{left:20px}h1{font-size:23px;line-height:26px}ul,ol{padding-left:18px}
+h2{font-size:19px}table{font-size:14px}th,td{padding:0 5px}.s td:nth-child(2){white-space:normal}.tw{overflow-x:auto}.tree{max-width:none;width:560px;height:178px;margin:15px 0}.box{padding:13px 10px}}

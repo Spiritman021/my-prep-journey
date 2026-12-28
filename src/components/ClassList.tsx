@@ -3,10 +3,14 @@ import { useState } from 'react'
 import { watchCourses } from '../data/courses'
 import type { useClassProgress } from '../hooks/useClassProgress'
 import { useSubscription } from '../hooks/useSubscription'
+import { useViewStack } from '../hooks/useViewStack'
 import { isClassDone, lessonKey, type Completion } from '../lib/classes'
 import { dataErrorMessage } from '../lib/errors'
+import { notesFor, type ClassNotes } from '../lib/notes'
 import type { Course, Lesson } from '../types'
 import { DragHandle, rowListeners, type DragItem } from './dragAndDrop'
+import { FullScreen } from './FullScreen'
+import { NotesReader } from './NotesReader'
 import { Button, Card, Choice, ErrorNotice, Icon, IconButton, Loading } from './ui'
 
 interface ClassListProps {
@@ -23,6 +27,7 @@ interface ClassListProps {
 export function ClassList({ progress, onPlan, onDone, onUndo }: ClassListProps) {
   const courses = useSubscription<Course[]>(watchCourses)
   const [chosen, setChosen] = useState<string | null>(null)
+  const { view, open, back, closeAll } = useViewStack<ClassNotes>()
   const course = courses.data?.find(({ id }) => id === chosen) ?? courses.data?.[0]
   const completionsOf = (title: string) =>
     (course && progress.completions.get(lessonKey({ title, subject: course.subject }))) ?? []
@@ -67,6 +72,8 @@ export function ClassList({ progress, onPlan, onDone, onUndo }: ClassListProps) 
                   number={i + 1}
                   lesson={{ title, subject: course.subject }}
                   done={isDone(title)}
+                  notes={notesFor(course.id, i + 1)}
+                  onRead={open}
                   onPlan={onPlan}
                   onDone={() => onDone(course.id, title)}
                   onUndo={() => onUndo(course.id, title, completionsOf(title))}
@@ -75,6 +82,11 @@ export function ClassList({ progress, onPlan, onDone, onUndo }: ClassListProps) 
             </ol>
           </section>
         </>
+      )}
+      {view && (
+        <FullScreen label="Class notes" onBack={back} onClosed={closeAll}>
+          <NotesReader notes={view} onBack={back} />
+        </FullScreen>
       )}
     </Card>
   )
@@ -85,12 +97,14 @@ interface ClassRowProps {
   number: number
   lesson: Lesson
   done: boolean
+  notes: ClassNotes | undefined
+  onRead: (notes: ClassNotes) => void
   onPlan: (lesson: Lesson) => void
   onDone: () => void
   onUndo: () => void
 }
 
-function ClassRow({ id, number, lesson, done, onPlan, onDone, onUndo }: ClassRowProps) {
+function ClassRow({ id, number, lesson, done, notes, onRead, onPlan, onDone, onUndo }: ClassRowProps) {
   const item: DragItem = { kind: 'class', label: lesson.title, lesson }
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id, data: item })
   return (
@@ -110,6 +124,17 @@ function ClassRow({ id, number, lesson, done, onPlan, onDone, onUndo }: ClassRow
             <Icon name="check" className="size-4" />
             Done
           </p>
+        )}
+        {notes && (
+          <Button
+            variant="quiet"
+            className="-ml-2 min-h-11! px-2!"
+            aria-label={`Read notes: ${lesson.title}`}
+            onClick={() => onRead(notes)}
+          >
+            <Icon name="notes" />
+            Notes
+          </Button>
         )}
       </div>
       {/* One above the other on a phone, to leave room for the name. */}

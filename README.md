@@ -155,6 +155,20 @@ npm run save:classes -- saarthi-alpha-2026
 
 This uses the account signed in to the Firebase command-line tool.
 
+### Class notes
+
+A class with notes has a **Notes** button, which opens them on the whole screen. They are pages in
+`src/notes/<list>/`, named after the class number, such as `class-5.html` or `class-14-17.html`.
+They are part of the site, not saved in Firestore, so they go online with the next website update.
+The button needs an account, but like every file of a website the pages themselves are not secret.
+To add notes, import a folder of pages named like `Class 5 Notes - Topic.html`:
+
+```bash
+npm run import:notes -- saarthi-alpha-2026 "/path/to/the/folder"
+```
+
+Only the text is imported. The look of the notes is in `src/notes.css`.
+
 ## Maths practice
 
 The **Practice** tab has a daily workout of 12 questions, timed rounds for 10 skills at 7 levels,

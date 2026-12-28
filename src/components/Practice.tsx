@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { saveItem } from '../data/items'
 import { useItems } from '../hooks/useItems'
 import { useViewStack } from '../hooks/useViewStack'
@@ -25,6 +25,7 @@ import {
   type RoundConfig,
   type Workout,
 } from '../lib/practice'
+import { FullScreen } from './FullScreen'
 import { useNotify } from './Notifications'
 import { PracticePlay, type FinishedPlay } from './PracticePlay'
 import { PracticeResults } from './PracticeResults'
@@ -114,7 +115,7 @@ export function Practice({ uid, today }: { uid: string; today: string }) {
         </Card>
       </div>
       {view && (
-        <FullScreen onBack={back} onClosed={closeAll}>
+        <FullScreen label="Practice" onBack={back} onClosed={closeAll}>
           {view.name === 'play' ? (
             <PracticePlay
               key={view.id}
@@ -255,36 +256,6 @@ function DailyWorkout({ workouts, today, onStart }: DailyWorkoutProps) {
         Get every question of a skill right to move up. Questions get harder with each level.
       </p>
     </>
-  )
-}
-
-interface FullScreenProps {
-  onBack: () => void
-  /** The browser closed it without asking first. */
-  onClosed: () => void
-  children: ReactNode
-}
-
-function FullScreen({ onBack, onClosed, children }: FullScreenProps) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const dialog = ref.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      aria-label="Practice"
-      onCancel={(event) => {
-        event.preventDefault()
-        onBack()
-      }}
-      onClose={onClosed}
-      className="m-0 h-dvh max-h-none w-full max-w-none bg-page pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-ink"
-    >
-      {children}
-    </dialog>
   )
 }
 
